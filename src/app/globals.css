@@ -1,26 +1,71 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #ffffff;
+  --surface: #fafafa;
+  --surface-2: #f4f4f5;
+  --line: #d4d4d8;
+  --fg: #09090b;
+  --muted: #3f3f46;
+  --accent: #e5142a;
+  --accent-dark: color-mix(in srgb, var(--accent) 66%, #000);
+  --accent-ink: #c81024; /* accent as small text on light bg */
+  --good: #1f7a3e;
+  --warn: #8a5a00;
+}
+.dark {
+  --bg: #08080a;
+  --surface: #111114;
+  --surface-2: #1a1a1f;
+  --line: #2a2a32;
+  --fg: #fafafa;
+  --muted: #c4c4cc;
+  --accent-ink: #ff4d5e;
+  --good: #4ade80;
+  --warn: #f5c66b;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html { background: var(--bg); color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); }
+
+.display { font-family: var(--font-display); letter-spacing: -0.025em; font-weight: 700; line-height: 1.1; }
+.num { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+.live-dot { animation: live 1.6s ease-in-out infinite; }
+@keyframes live { 50% { opacity: .3; } }
+
+/* subtle grain so flat surfaces don't look rendered-by-template */
+.grain::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: .06; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* diagonal speed stripes used on hero blocks */
+.stripes { background-image: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.15); }
+
+.leaflet-container { background: var(--surface-2); font-family: var(--font-sans); }
+/* OSM has no dark style; invert raster tiles for the dark theme */
+.map-dark { filter: invert(1) hue-rotate(180deg) brightness(0.8) contrast(1.1) saturate(0.3); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
