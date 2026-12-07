@@ -14,6 +14,8 @@ export interface Profile {
   ratePct: number; // weekly change as a fraction of body weight, e.g. 0.005 = 0.5%/week
   allergies: string[]; // food tags that are never allowed
   dislikes: string[]; // food tags hidden from suggestions (e.g. "sayur")
+  kcalAdjust?: number; // correction accepted from the adaptive check (real weight trend vs plan)
+  kcalAdjustAt?: string; // ISO day it was last applied; the trend needs ~2 weeks to reflect it
 }
 
 export const bmi = (p: Profile) => p.weightKg / (p.heightCm / 100) ** 2;
@@ -44,7 +46,7 @@ export function nutritionTarget(p: Profile) {
   const raw = (weeklyChangeKg(p) * KCAL_PER_KG) / 7;
   const delta = Math.max(-1000, Math.min(500, raw));
   // never recommend below BMR / sex minimum — no extreme diets
-  const kcal = Math.max(Math.round((tdee(p) + delta) / 50) * 50, kcalFloor(p));
+  const kcal = Math.max(Math.round((tdee(p) + delta + (p.kcalAdjust ?? 0)) / 50) * 50, kcalFloor(p));
   // with obesity, base protein/fat on the top of the healthy range instead of total weight
   const ref = bmi(p) >= 30 ? healthyRange(p).max : p.weightKg;
   const protein = Math.round(ref * (p.goal === "cut" ? 2.2 : 1.8));
@@ -142,10 +144,10 @@ export function platesPerSide(total: number, bar = 20, plates = [25, 20, 15, 10,
 }
 
 /** Switch goal and pick a target/rate that points the same way (suggested target if it fits, else ±3 kg). */
-export function withGoal(p: Profile, g: Goal): Pick<Profile, "goal" | "targetKg" | "ratePct"> {
-  if (g === "maintain") return { goal: g, targetKg: p.weightKg, ratePct: 0 };
+export function withGoal(p: Profile, g: Goal): Pick<Profile, "goal" | "targetKg" | "ratePct" | "kcalAdjust"> {
+  if (g === "maintain") return { goal: g, targetKg: p.weightKg, ratePct: 0, kcalAdjust: 0 };
   const dir = g === "cut" ? -1 : 1;
   const s = weightPlan({ ...p, goal: g }).suggested;
   const kg = Math.sign(s - p.weightKg) === dir && Math.abs(s - p.weightKg) >= 1 ? s : p.weightKg + 3 * dir;
-  return { goal: g, targetKg: Math.round(kg * 2) / 2, ratePct: g === "cut" ? 0.005 : 0.0025 };
+  return { goal: g, targetKg: Math.round(kg * 2) / 2, ratePct: g === "cut" ? 0.005 : 0.0025, kcalAdjust: 0 };
 }

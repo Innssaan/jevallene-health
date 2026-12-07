@@ -10,6 +10,8 @@ const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin
 export const metadata: Metadata = {
   title: "Jevallene Gym",
   description: "Ekosistem kesehatan & kebugaran pribadi — workout, running, nutrisi, dan progres dalam satu aplikasi.",
+  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  appleWebApp: { capable: true, title: "Jevallene", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = { themeColor: "#08080a" };

@@ -50,6 +50,20 @@ export function Shell({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, []);
+  // service worker only in production: in dev it would cache HMR bundles; "Mode offline" in Settings turns it off
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    if (settings.offline)
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then(() => navigator.serviceWorker.ready)
+        .then((reg) => {
+          const urls = performance.getEntriesByType("resource").map((e) => e.name).filter((u) => u.startsWith(`${location.origin}/_next/static/`));
+          reg.active?.postMessage({ type: "precache", urls });
+        })
+        .catch(() => {});
+    else navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
+  }, [settings.offline]);
   const [scrolled, setScrolled] = useState(false);
   const bare = path.startsWith("/running/live") || path.startsWith("/onboarding");
 

@@ -129,6 +129,7 @@ export default function LiveRun() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
+      <h1 className="sr-only">Lari langsung</h1>
       <div className="relative h-[38dvh] min-h-[240px]">
         <RunMap route={ROUTE} done={track} pos={state === "ready" ? undefined : pos} dark={settings.theme === "dark"} zoom={16} />
         <div className="absolute inset-x-3 top-3 z-[500] flex items-start justify-between gap-2">

@@ -114,7 +114,7 @@ export const RECIPES = [
 ];
 
 export type Meal = "sarapan" | "siang" | "snack" | "malam";
-export interface FoodLog { uid: string; foodId: string; meal: Meal; time: string }
+export interface FoodLog { uid: string; foodId: string; meal: Meal; time: string; date?: string }
 
 export const SEED_LOG: FoodLog[] = [
   { uid: "l1", foodId: "oatmeal", meal: "sarapan", time: "07:02" },

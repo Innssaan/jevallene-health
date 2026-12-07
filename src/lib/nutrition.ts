@@ -1,6 +1,6 @@
 "use client";
 
-import { nutritionTarget } from "./calc";
+import { nutritionTarget, weightPlan } from "./calc";
 import { FOODS } from "./data";
 import { useStore } from "./store";
 
@@ -34,6 +34,6 @@ export function useNutrition() {
     },
     { kcal: 0, p: 0, c: 0, f: 0 },
   );
-  const waterTarget = Math.round((profile.weightKg * 38) / 100) * 100; // ~35-40 ml/kg
+  const waterTarget = Math.round(weightPlan(profile).waterMl / 100) * 100; // same 35 ml/kg as the weight guide
   return { target, eaten, left: target.kcal - Math.round(eaten.kcal), waterMl, waterTarget };
 }

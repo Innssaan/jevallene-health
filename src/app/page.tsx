@@ -6,7 +6,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { I } from "@/components/icons";
 import { Bar, Btn, Card, CardHead, CountUp, LineChart, MacroRow, Pill, Ring, Stagger } from "@/components/ui";
 import { bmi, bmiLabel, fmt } from "@/lib/calc";
-import { EXERCISES, TODAY_SESSION, WEIGHT_90D } from "@/lib/data";
+import { useToday } from "@/lib/dates";
+import { EXERCISES, TODAY_SESSION } from "@/lib/data";
+import { adaptive, weightSeries } from "@/lib/progress";
 import { useNutrition } from "@/lib/nutrition";
 import { useStore } from "@/lib/store";
 
@@ -279,17 +281,21 @@ function RunningWidget() {
 }
 
 function BodyWidget() {
-  const { t, profile, settings } = useStore();
+  const { t, profile, settings, weightLog } = useStore();
+  const now = useToday();
   const b = bmi(profile);
+  const series = now ? weightSeries(weightLog, now).filter((p) => now.getTime() - p.day.getTime() <= 90 * 864e5) : [];
+  const change = series.length > 1 ? series[series.length - 1].kg - series[0].kg : 0;
+  const trend = now ? adaptive(profile, weightSeries(weightLog, now), now) : null;
   return (
     <Card className="h-full">
       <CardHead title={t("bodyMetrics")} action={<Link href="/health" className="text-[13px] font-semibold text-accent-ink">Health</Link>} />
-      <div className="flex items-baseline gap-2"><CountUp value={profile.weightKg} decimals={1} className="text-[30px] leading-none" /><span className="font-bold">kg</span><Pill tone="good">−3,6 kg / 90 hr</Pill></div>
-      <LineChart data={WEIGHT_90D} height={90} ariaLabel="Tren berat 90 hari" format={(v) => `${fmt(v, 1)} kg`} />
+      <div className="flex items-baseline gap-2"><CountUp value={profile.weightKg} decimals={1} className="text-[30px] leading-none" /><span className="font-bold">kg</span><Pill tone={trend && (trend.status === "ok" || trend.status === "fast") ? "good" : "neutral"}>{change > 0 ? "+" : ""}{fmt(change, 1)} kg / 90 hr</Pill></div>
+      {series.length > 1 && <LineChart data={series.map((p) => p.kg)} height={90} ariaLabel={`Tren berat 90 hari, ${fmt(series[0].kg, 1)} ke ${fmt(series[series.length - 1].kg, 1)} kg`} format={(v) => `${fmt(v, 1)} kg`} />}
       <div className="grid grid-cols-3 gap-2 text-xs text-muted">
         <div><div className="num text-xl text-fg">{fmt(b, 1)}</div>BMI · {bmiLabel(b, settings.lang)}</div>
         <div><div className="num text-xl text-fg">18,9%</div>Lemak</div>
-        <div><div className="num text-xl text-fg">68 kg</div>Target</div>
+        <div><div className="num text-xl text-fg">{profile.goal === "maintain" ? fmt(profile.weightKg, 1) : fmt(profile.targetKg, 1)} kg</div>Target</div>
       </div>
     </Card>
   );

@@ -7,7 +7,8 @@ import { I } from "@/components/icons";
 import { Btn, Card, Chip, PageTitle, Pill, Stagger, Switch } from "@/components/ui";
 import { withGoal, type Goal } from "@/lib/calc";
 import { ALLERGENS, DISLIKES } from "@/lib/data";
-import { useStore } from "@/lib/store";
+import { isoDay } from "@/lib/dates";
+import { KEY, PHOTO_KEY, useStore } from "@/lib/store";
 
 const SECTIONS = [
   ["akun", "Akun"], ["profil", "Profil Pribadi"], ["target", "Target Kebugaran"], ["kesehatan", "Informasi Kesehatan"], ["workout", "Preferensi Workout"],
@@ -18,7 +19,7 @@ const ACCENTS = [["#e5142a", "Jevallene Red"], ["#F97316", "Oranye"], ["#2F6FED"
 const tgList = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
 export default function Settings() {
-  const { t, profile, settings, setSettings, update, syncQueue, toast } = useStore();
+  const { t, profile, settings, setSettings, update, syncQueue, toast, importBackup } = useStore();
   const [confirm, setConfirm] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [diet, setDiet] = useState(["Halal"]);
@@ -27,13 +28,28 @@ export default function Settings() {
   const setP = (p: Partial<typeof profile>) => update((s) => ({ profile: { ...s.profile, ...p } }));
 
   const exportData = () => {
-    const blob = new Blob([localStorage.getItem("jevallene-gym:v1") ?? "{}"], { type: "application/json" });
+    const read = (k: string, d: string) => JSON.parse(localStorage.getItem(k) ?? d);
+    const backup = { app: "jevallene-gym", version: 1, exportedAt: new Date().toISOString(), state: read(KEY, "{}"), photos: read(PHOTO_KEY, "[]") };
+    const blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "jevallene-gym-export.json";
+    a.download = `jevallene-gym-${isoDay(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
     toast("Data diekspor");
+  };
+  const importData = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 20e6) return toast("File terlalu besar (maks 20 MB)");
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await file.text());
+    } catch {
+      return toast("Gagal: file bukan JSON");
+    }
+    if (!window.confirm("Ganti semua data di perangkat ini dengan isi backup?")) return;
+    const err = importBackup(raw);
+    toast(err ? `Gagal impor: ${err}` : "Backup dipulihkan");
   };
 
   return (
@@ -153,7 +169,7 @@ export default function Settings() {
               </div>
               <Btn variant="ghost" onClick={() => { setSyncing(true); setTimeout(() => { setSyncing(false); toast("Antrean diproses (mode lokal)"); }, 1500); }}>Sinkronkan sekarang</Btn>
             </div>
-            {([["offline", "Mode offline", "Semua data disimpan di perangkat dan dikirim saat online"], ["wifiOnly", "Sinkron hanya via Wi-Fi", "Hemat kuota seluler"], ["gpsCloud", "Simpan rute GPS ke cloud", "Rute tetap privat; matikan untuk menyimpan lokal saja"], ["gamification", "Gamifikasi", "Streak, badge, dan target harian. Bisa dimatikan kapan saja"]] as const).map(([k, l, h]) => (
+            {([["offline", "Mode offline", "Aplikasi tetap bisa dibuka tanpa internet (setelah dipasang)"], ["wifiOnly", "Sinkron hanya via Wi-Fi", "Hemat kuota seluler"], ["gpsCloud", "Simpan rute GPS ke cloud", "Rute tetap privat; matikan untuk menyimpan lokal saja"], ["gamification", "Gamifikasi", "Streak, badge, dan target harian. Bisa dimatikan kapan saja"]] as const).map(([k, l, h]) => (
               <div key={k} className="flex items-center gap-3 border-b border-line py-3.5 last:border-0">
                 <div className="flex-1"><div className="text-sm font-semibold">{l}</div><div className="text-[13px] text-muted">{h}</div></div>
                 <Switch on={settings[k]} onChange={(v) => setSettings({ [k]: v })} label={l} />
@@ -163,9 +179,13 @@ export default function Settings() {
 
           <Card id="privasi" hover={false}>
             <h2 className="display mb-2 text-3xl">Privasi & Data</h2>
-            <p className="mb-4 text-sm leading-relaxed text-muted">Data kesehatan dan lokasi GPS hanya bisa diakses oleh akunmu (Row Level Security). Admin tidak memiliki akses otomatis.</p>
+            <p className="mb-4 text-sm leading-relaxed text-muted">Semua data (termasuk foto progres) tersimpan hanya di browser perangkat ini, tidak dikirim ke server. Ekspor backup secara berkala, lalu impor di HP/laptop lain untuk memindahkan data.</p>
             <div className="flex flex-wrap gap-2">
-              <Btn variant="ghost" onClick={exportData}>Ekspor data (JSON)</Btn>
+              <Btn variant="ghost" onClick={exportData}>Ekspor backup (JSON)</Btn>
+              <label className="inline-flex h-11 cursor-pointer items-center rounded-xl border border-line px-4 text-sm font-bold hover:bg-fg/5 focus-within:ring-2 focus-within:ring-accent">
+                Impor backup…
+                <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => { importData(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
               <Link href="/onboarding"><Btn variant="ghost">Ulangi onboarding</Btn></Link>
               <button onClick={() => setConfirm(true)} className="h-11 rounded-xl border border-accent/50 bg-accent/10 px-4 text-sm font-bold text-accent-ink">Hapus akun…</button>
             </div>

@@ -2,10 +2,11 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { RATE_OPTIONS, bmiLabel, fmt, weightPlan, withGoal, type Goal } from "@/lib/calc";
-import { addDays, fmtDate, useToday } from "@/lib/dates";
+import { addDays, fmtDate, isoDay, parseDay, useToday } from "@/lib/dates";
 import { FOODS } from "@/lib/data";
 import { foodFlags } from "@/lib/nutrition";
 import { useStore } from "@/lib/store";
+import { adaptive, weightSeries, type AdaptStatus } from "@/lib/progress";
 import { I } from "./icons";
 import { Card, LineChart, Pill, Segmented } from "./ui";
 
@@ -31,7 +32,7 @@ const TRAIN: Record<Goal, string[]> = {
 };
 const HABITS: Record<Goal, string[]> = {
   cut: [
-    "Timbang 3–7×/minggu di pagi hari, lihat rata-rata mingguan — angka harian naik turun karena air.",
+    "Timbang 3–7×/minggu kapan saja, lihat rata-rata mingguan — angka harian naik turun karena air.",
     "Evaluasi tiap 2 minggu: bila rata-rata tidak turun, kurangi 100–150 kkal atau tambah 2.000 langkah.",
     "Tidur 7–9 jam; kurang tidur menaikkan rasa lapar.",
   ],
@@ -48,7 +49,7 @@ const HABITS: Record<Goal, string[]> = {
 };
 
 export function WeightCoach() {
-  const { profile, update, toast } = useStore();
+  const { profile, update, toast, weightLog } = useStore();
   const now = useToday();
   const plan = weightPlan(profile);
   const t = plan.target;
@@ -71,6 +72,8 @@ export function WeightCoach() {
   const projection = plan.weeks
     ? Array.from({ length: n + 1 }, (_, i) => Math.round((profile.weightKg + Math.max(-Math.abs(plan.diff), Math.min(Math.abs(plan.diff), plan.weekly * i))) * 10) / 10)
     : [profile.weightKg, profile.targetKg];
+  const adapt = now ? adaptive(profile, weightSeries(weightLog, now), now) : null;
+  const waitDays = now && profile.kcalAdjustAt ? Math.max(0, 14 - Math.round((now.getTime() - parseDay(profile.kcalAdjustAt).getTime()) / 864e5)) : 0;
   const eta = now && plan.weeks ? addDays(now, plan.weeks * 7) : null;
 
   const safe = (ids: string[]) => FOODS.filter((f) => ids.includes(f.id) && !foodFlags(f.tags, profile).allergy.length && !foodFlags(f.tags, profile).dislike.length);
@@ -160,7 +163,7 @@ export function WeightCoach() {
 
           <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-2">
             {[
-              ["Kalori harian", `${fmt(t.kcal)} kkal`, t.delta === 0 ? "sama dengan TDEE" : `${t.delta > 0 ? "+" : ""}${fmt(t.delta)} dari TDEE`],
+              ["Kalori harian", `${fmt(t.kcal)} kkal`, (t.delta === 0 ? "sama dengan TDEE" : `${t.delta > 0 ? "+" : ""}${fmt(t.delta)} dari TDEE`) + (profile.kcalAdjust ? ` · koreksi ${profile.kcalAdjust > 0 ? "+" : ""}${profile.kcalAdjust}` : "")],
               ["Protein", `${t.protein} g`, `${fmt(t.protein / profile.weightKg, 1)} g/kg`],
               ["Karbohidrat", `${t.carbs} g`, "sisa kalori"],
               ["Lemak", `${t.fat} g`, "min. untuk hormon"],
@@ -192,6 +195,10 @@ export function WeightCoach() {
               <LineChart key={`${profile.targetKg}-${profile.ratePct}-${goal}`} data={projection} height={120} color={goal === "cut" ? "var(--good)" : "var(--accent)"} format={(v) => `${fmt(v, 1)} kg`} ariaLabel={`Proyeksi berat dari ${fmt(profile.weightKg, 1)} ke ${fmt(profile.targetKg, 1)} kg`} />
             </div>
           )}
+
+          {adapt && <AdaptiveBox a={adapt} goal={goal} applied={profile.kcalAdjust ?? 0} waitDays={waitDays}
+            apply={() => { set({ kcalAdjust: Math.max(-600, Math.min(600, (profile.kcalAdjust ?? 0) + adapt.adjust)), kcalAdjustAt: isoDay(new Date()) }); toast(`Kalori harian disesuaikan ${adapt.adjust > 0 ? "+" : ""}${adapt.adjust} kkal`); }}
+            reset={() => { set({ kcalAdjust: 0 }); toast("Penyesuaian kalori dihapus"); }} />}
 
           <AnimatePresence initial={false}>
             {plan.tips.map((x) => (
@@ -234,5 +241,41 @@ export function WeightCoach() {
       </div>
       <p className="mt-4 text-[11px] text-muted">Estimasi berdasarkan Mifflin-St Jeor dan ±7.700 kkal per kg. Hasil tiap orang berbeda; konsultasikan dengan dokter bila punya kondisi medis, sedang hamil/menyusui, atau di bawah 18 tahun.</p>
     </Card>
+  );
+}
+
+const ADAPT_TEXT: Record<AdaptStatus, string> = {
+  data: "Catat berat minimal 3× dalam 10+ hari, lalu aplikasi membandingkan hasil nyata dengan rencana.",
+  ok: "Sesuai rencana. Pertahankan kalori sekarang.",
+  slow: "Lebih lambat dari rencana.",
+  fast: "Lebih cepat dari rencana.",
+  wrong: "Berat bergerak berlawanan arah dengan tujuan.",
+};
+
+function AdaptiveBox({ a, goal, applied, waitDays, apply, reset }: { a: ReturnType<typeof adaptive>; goal: Goal; applied: number; waitDays: number; apply: () => void; reset: () => void }) {
+  const tone = a.status === "ok" ? "border-good/40 bg-good/10" : a.status === "data" ? "border-line bg-surface-2" : "border-warn/40 bg-warn/10";
+  return (
+    <div className={`rounded-lg border p-3 text-[13px] ${tone}`}>
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-semibold">Kalori adaptif</span>
+        {a.actual !== null && (
+          <span className="text-muted">
+            nyata <b className="text-fg">{a.actual > 0 ? "+" : ""}{fmt(a.actual, 2)}</b> vs rencana <b className="text-fg">{a.planned > 0 ? "+" : ""}{fmt(a.planned, 2)}</b> kg/mg
+          </span>
+        )}
+      </div>
+      <p className="text-muted">
+        {ADAPT_TEXT[a.status]}
+        {a.adjust !== 0 && <> Saran: <b className="text-fg">{a.adjust > 0 ? "+" : ""}{a.adjust} kkal/hari</b>{goal === "cut" && a.adjust < 0 ? " atau tambah ±2.000 langkah" : ""}.</>}
+        {a.status === "data" && <> Sekarang: {a.entries} data.</>}
+      </p>
+      {(a.adjust !== 0 || applied !== 0) && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {a.adjust !== 0 && waitDays > 0 && <span className="self-center text-muted">Koreksi terakhir baru berlaku, evaluasi lagi dalam {waitDays} hari.</span>}
+          {a.adjust !== 0 && waitDays === 0 && <button onClick={apply} className="h-9 rounded-lg bg-accent px-3 font-semibold text-white">Terapkan {a.adjust > 0 ? "+" : ""}{a.adjust} kkal</button>}
+          {applied !== 0 && <button onClick={reset} className="h-9 rounded-lg border border-line px-3 text-muted hover:text-fg">Hapus koreksi ({applied > 0 ? "+" : ""}{applied})</button>}
+        </div>
+      )}
+    </div>
   );
 }

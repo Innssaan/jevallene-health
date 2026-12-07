@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { I } from "@/components/icons";
 import { BarChart, Card, CardHead, CountUp, LineChart, PageTitle, Pill, Ring, Segmented, Stagger } from "@/components/ui";
-import { fmt } from "@/lib/calc";
-import { addDays, fmtDate, mondayOf, useToday } from "@/lib/dates";
+import { fmt, weightPlan } from "@/lib/calc";
+import { addDays, fmtDate, isoDay, mondayOf, useToday } from "@/lib/dates";
 import { RUN_HISTORY, WORKOUT_HISTORY } from "@/lib/data";
 import { useStore } from "@/lib/store";
+import { achievements, adaptive, streak, weightSeries } from "@/lib/progress";
+import { ProgressPhotos, usePhotos } from "@/components/ProgressPhotos";
 
 const PERIODS = {
   week: { label: "minggu lalu", score: 82, delta: 4, vol: [5.7, 5.9, 6.1, 6.3], volPrev: [5.4, 5.6, 5.9, 6.0], labels: ["Upper A", "Lower A", "Upper B", "Lower B"], km: 18.4, kmPrev: 15.1 },
@@ -18,10 +20,36 @@ const PERIODS = {
 const KCAL = [2050, 2140, 2230, 1980, 2190, 2480, 2410, 2120, 2210, 2160, 1950, 2240, 2190, 2160];
 
 export default function Progress() {
-  const { t, settings } = useStore();
+  const { t, settings, profile, weightLog, foodHistory, water } = useStore();
   const [p, setP] = useState<keyof typeof PERIODS>("month");
   const d = PERIODS[p];
   const now = useToday();
+  const photos = usePhotos();
+  const series = now ? weightSeries(weightLog, now) : [];
+  const span = p === "week" ? 7 : p === "month" ? 30 : 90;
+  const startW = series.find((x) => now && now.getTime() - x.day.getTime() <= span * 864e5);
+  const changeKg = startW && series.length ? Math.round((series[series.length - 1].kg - startW.kg) * 10) / 10 : 0;
+  const adapt = now ? adaptive(profile, series, now) : null;
+  const waterGoal = Math.round(weightPlan(profile).waterMl / 100) * 100;
+  // any logged activity counts toward the streak: weigh-in, food, water, workout
+  const active = new Set<string>([
+    ...series.map((x) => isoDay(x.day)),
+    ...foodHistory.flatMap((f) => (f.date ? [f.date] : [])),
+    ...Object.keys(water).filter((k) => water[k] > 0),
+    ...(now ? WORKOUT_HISTORY.map((w) => isoDay(addDays(now, -w.ago))) : []),
+  ]);
+  const days = now ? streak(active, now) : 0;
+  const first = series[0]?.kg ?? profile.weightKg;
+  const badges = achievements({
+    streak: days,
+    weighIns: series.length,
+    changeKg: (series[series.length - 1]?.kg ?? first) - first,
+    goal: profile.goal,
+    waterDays: Object.values(water).filter((ml) => ml >= waterGoal).length,
+    photos: photos.length,
+    workouts: WORKOUT_HISTORY.length,
+    reachedTarget: profile.goal !== "maintain" && (profile.goal === "cut" ? profile.weightKg <= profile.targetKg : profile.weightKg >= profile.targetKg),
+  });
   const label = p === "month" && now ? fmtDate(new Date(now.getFullYear(), now.getMonth() - 1, 1), { month: "long" }) : d.label;
 
   return (
@@ -42,7 +70,7 @@ export default function Progress() {
           </Card>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             {[
-              { l: "Berat badan", v: -1.6, d: 1, u: "kg", s: "sesuai rencana", tone: "good" },
+              { l: "Berat badan", v: changeKg, d: 1, u: "kg", s: adapt?.status === "ok" ? "sesuai rencana" : adapt?.status === "slow" ? "lebih lambat" : adapt?.status === "fast" ? "lebih cepat" : adapt?.status === "wrong" ? "berlawanan arah" : "data kurang", tone: adapt?.status === "ok" ? "good" : adapt?.status === "data" ? "neutral" : "warn" },
               { l: "Volume latihan", v: d.vol.reduce((a, b) => a + b, 0), d: 1, u: "ton", s: `+${Math.round((d.vol.reduce((a, b) => a + b) / d.volPrev.reduce((a, b) => a + b) - 1) * 100)}%`, tone: "good" },
               { l: "Jarak lari", v: d.km, d: 1, u: "km", s: `+${fmt(d.km - d.kmPrev, 1)} km`, tone: "good" },
               { l: "Protein rata-rata", v: 138, d: 0, u: "g", s: "95% target", tone: "neutral" },
@@ -104,18 +132,28 @@ export default function Progress() {
           <Card hover={false}>
             <CardHead title="Pencapaian" action={<Link href="/settings" className="text-xs font-semibold text-accent-ink">Atur gamifikasi</Link>} />
             {settings.gamification ? (
-              <div className="grid grid-cols-3 gap-3 text-center text-xs">
-                {[{ b: "12", l: "Streak hari", on: true }, { b: "5K", l: "Sub-27", on: true }, { b: "100", l: "Sesi total", on: true }, { b: "10K", l: "Sub-55", on: false }, { b: "1T", l: "1 ton/sesi", on: false }, { b: "30", l: "Streak 30", on: false }].map((x, i) => (
-                  <motion.div key={x.l} initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", delay: 0.2 + i * 0.07 }} whileHover={{ rotate: [0, -6, 6, 0] }}>
-                    <div className={`num mx-auto mb-1.5 grid size-16 place-items-center rounded-2xl text-2xl ${x.on ? "bg-accent text-white" : "border-2 border-dashed border-line text-muted"}`}>{x.b}</div>
-                    <span className={x.on ? "" : "text-muted"}>{x.l}</span>
-                  </motion.div>
-                ))}
-              </div>
+              <>
+                <p className="mb-3 text-[13px] text-muted">
+                  Streak aktif: <b className="text-fg">{days} hari</b> {days === 0 ? "· catat apa saja hari ini untuk memulai" : "· timbang, makan, air, atau latihan dihitung"}
+                </p>
+                <ul className="grid grid-cols-4 gap-3 text-center text-[11px]">
+                  {badges.map((x, i) => (
+                    <motion.li key={x.id} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", delay: 0.1 + i * 0.05 }} title={x.on ? "Tercapai" : `${Math.round(x.progress * 100)}%`}>
+                      <div className={`num relative mx-auto mb-1.5 grid size-12 place-items-center overflow-hidden rounded-xl text-base ${x.on ? "bg-accent text-white" : "border border-dashed border-line text-muted"}`}>
+                        {x.badge}
+                        {!x.on && <span className="absolute inset-x-0 bottom-0 bg-accent/25" style={{ height: `${x.progress * 100}%` }} />}
+                      </div>
+                      <span className={x.on ? "" : "text-muted"}>{x.label}</span>
+                      <span className="sr-only">{x.on ? ", tercapai" : `, ${Math.round(x.progress * 100)} persen`}</span>
+                    </motion.li>
+                  ))}
+                </ul>
+              </>
             ) : (
               <p className="text-sm text-muted">Gamifikasi dimatikan. Aktifkan di Pengaturan untuk melihat badge dan streak.</p>
             )}
           </Card>
+          <ProgressPhotos />
         </div>
       </Stagger>
     </>

@@ -4,8 +4,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { Btn, Card, CardHead, CountUp, LineChart, PageTitle, Pill, Segmented, Stagger } from "@/components/ui";
 import { bmi, bmiLabel, bmr, fmt, tdee } from "@/lib/calc";
-import { BODYFAT_90D, WEIGHT_90D } from "@/lib/data";
-import { addDays, fmtDate, shortDay, useToday } from "@/lib/dates";
+import { BODYFAT_90D } from "@/lib/data";
+import { avg7, trendPerWeek, weightSeries } from "@/lib/progress";
+import { I } from "@/components/icons";
+import { addDays, fmtDate, isoDay, shortDay, useToday } from "@/lib/dates";
 import { useStore } from "@/lib/store";
 import { WeightCoach } from "@/components/WeightCoach";
 
@@ -23,31 +25,30 @@ export default function Health() {
   const [newW, setNewW] = useState("");
   const now = useToday();
   const b = bmi(profile);
-  const n = range === "30" ? 5 : 13;
-  const step = 7.5; // one point per ~week
+  const series = now ? weightSeries(weightLog, now) : [];
+  const days = range === "30" ? 30 : 90;
+  const inRange = series.filter((p) => now && now.getTime() - p.day.getTime() <= days * 864e5);
+  const avg = now ? avg7(series, now) : null;
+  const trend = now ? trendPerWeek(series, now) : null;
+  const change90 = series.length > 1 ? series[series.length - 1].kg - (series.find((p) => now && now.getTime() - p.day.getTime() <= 90 * 864e5) ?? series[0]).kg : 0;
+  // body-fat has no log yet: demo series, one point per ~week
+  const bf = range === "30" ? BODYFAT_90D.slice(-5) : BODYFAT_90D;
+  const pts = metric === "w" ? inRange.map((p) => p.day) : bf.map((_, i) => (now ? addDays(now, -Math.round((bf.length - 1 - i) * 7.5)) : null));
+  const data = metric === "w" ? inRange.map((p) => p.kg) : bf;
   // month name under the first point of each month
-  const labels = Array.from({ length: n }, (_, i) => {
-    if (!now) return "";
-    const d = addDays(now, -Math.round((n - 1 - i) * step));
-    const prev = addDays(now, -Math.round((n - i) * step));
-    return i === 0 || d.getMonth() !== prev.getMonth() ? fmtDate(d, { month: "short" }) : "";
-  });
-  const whenLabel = (w: { date?: string; ago?: number }) =>
-    w.date ? (Number.isNaN(Date.parse(w.date)) ? w.date : shortDay(new Date(w.date))) : now && w.ago !== undefined ? shortDay(addDays(now, -w.ago)) : "";
-  const series = metric === "w" ? WEIGHT_90D : BODYFAT_90D;
-  const data = range === "30" ? series.slice(-5) : series;
+  const labels = pts.map((d, i) => (d && (i === 0 || d.getMonth() !== pts[i - 1]?.getMonth()) ? fmtDate(d, { month: "short" }) : ""));
   const wN = Number(newW.replace(",", "."));
   const wValid = wN >= 30 && wN <= 300;
 
   const saveWeight = () => {
     if (!wValid) return;
-    update((s) => ({ profile: { ...s.profile, weightKg: wN }, weightLog: [...s.weightLog, { date: new Date().toISOString().slice(0, 10), kg: wN }] }));
+    update((s) => ({ profile: { ...s.profile, weightKg: wN }, weightLog: [...s.weightLog.filter((w) => w.date !== isoDay(new Date())), { date: isoDay(new Date()), kg: wN }] }));
     setNewW("");
     toast(`Berat ${fmt(wN, 1)} kg tersimpan`);
   };
 
   const cards = [
-    { l: "Berat badan", v: profile.weightKg, d: 1, u: "kg", s: <span className="font-bold">−3,6 kg / 90 hari</span>, hero: true },
+    { l: "Berat badan", v: profile.weightKg, d: 1, u: "kg", s: <span className="font-bold">{change90 > 0 ? "+" : ""}{fmt(change90, 1)} kg / 90 hari</span>, hero: true },
     { l: "BMI", v: b, d: 1, u: "", s: <Pill tone={b < 25 && b >= 18.5 ? "good" : "warn"}>{bmiLabel(b, settings.lang)} · 18,5–24,9</Pill> },
     { l: "BMR · Mifflin-St Jeor", v: bmr(profile), d: 0, u: "kkal", s: "energi saat istirahat" },
     { l: `TDEE · ×${profile.activity}`, v: tdee(profile), d: 0, u: "kkal", s: "kebutuhan harian" },
@@ -56,7 +57,7 @@ export default function Health() {
 
   return (
     <>
-      <PageTitle title={t("healthCenter")} sub={`Pengukuran terakhir: ${weightLog.length ? whenLabel(weightLog[weightLog.length - 1]) : "–"} · 06:30, setelah bangun tidur`} />
+      <PageTitle title={t("healthCenter")} sub={`Pengukuran terakhir: ${series.length ? shortDay(series[series.length - 1].day) : "–"}`} />
       <Stagger className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           {cards.map((c) => (
@@ -84,15 +85,28 @@ export default function Health() {
             </div>
             <AnimatePresence mode="wait">
               <motion.div key={metric + range} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                {data.length > 1 ? (
                 <LineChart
-                  data={data}
-                  height={240}
-                  labels={labels}
-                  ariaLabel={metric === "w" ? "Berat turun dari 76,0 ke 72,4 kg" : "Lemak tubuh turun dari 21,5 ke 18,9 persen"}
-                  format={(v) => (metric === "w" ? `${fmt(v, 1)} kg` : `${fmt(v, 1)}%`)}
-                />
+                    data={data}
+                    height={240}
+                    labels={labels}
+                    ariaLabel={metric === "w" ? (data.length ? `Berat dari ${fmt(data[0], 1)} ke ${fmt(data[data.length - 1], 1)} kg` : "Belum ada data berat") : "Lemak tubuh turun dari 21,5 ke 18,9 persen"}
+                    format={(v) => (metric === "w" ? `${fmt(v, 1)} kg` : `${fmt(v, 1)}%`)}
+                  />
+                ) : (
+                  <p className="grid h-[240px] place-items-center text-sm text-muted">Catat berat minimal 2× untuk melihat grafik.</p>
+                )}
               </motion.div>
             </AnimatePresence>
+            {metric === "w" && (
+              <div className="mt-3 flex flex-wrap gap-2 text-[13px]">
+                <Pill>{data.length} penimbangan</Pill>
+                {avg !== null && <Pill>Rata-rata 7 hari: {fmt(avg, 1)} kg</Pill>}
+                <Pill tone={trend === null ? "neutral" : (profile.goal === "bulk" ? trend > 0 : trend < 0) ? "good" : "warn"}>
+                  {trend === null ? "Tren muncul setelah ≥3 timbangan dalam 10+ hari" : `Tren: ${trend > 0 ? "+" : ""}${fmt(trend, 2)} kg/minggu`}
+                </Pill>
+              </div>
+            )}
           </Card>
 
           <Card hover={false}>
@@ -150,13 +164,21 @@ export default function Health() {
             <CardHead title="Riwayat Data" />
             <ul className="flex flex-col gap-1.5 text-sm">
               <AnimatePresence initial={false}>
-                {[...weightLog].reverse().map((w, i) => (
-                  <motion.li key={`${w.date ?? w.ago}-${w.kg}-${i}`} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="flex justify-between rounded-lg bg-surface-2 px-3 py-2.5">
-                    <span>{whenLabel(w)}</span>
-                    <span className="font-bold">{fmt(w.kg, 1)} kg</span>
-                    <span className={i === 0 ? "text-warn" : "text-good"}>{i === 0 ? "Lokal · antre" : "Cloud"}</span>
-                  </motion.li>
-                ))}
+                {[...series].reverse().slice(0, 8).map((w, i, arr) => {
+                  const prev = arr[i + 1];
+                  const d = prev ? Math.round((w.kg - prev.kg) * 10) / 10 : 0;
+                  const key = isoDay(w.day);
+                  return (
+                    <motion.li key={key} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="flex items-center gap-3 overflow-hidden rounded-lg bg-surface-2 px-3 py-2">
+                      <span className="flex-1">{shortDay(w.day)}</span>
+                      <span className="font-bold">{fmt(w.kg, 1)} kg</span>
+                      <span className={`w-12 text-right text-xs ${!prev || d === 0 ? "text-muted" : (d < 0) === (profile.goal !== "bulk") ? "text-good" : "text-warn"}`}>{prev ? `${d > 0 ? "+" : ""}${fmt(d, 1)}` : "—"}</span>
+                      <button onClick={() => { update((s) => { const rest = s.weightLog.filter((x) => x.date !== key); const latest = [...rest].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")).at(-1); return { weightLog: rest, profile: { ...s.profile, weightKg: latest?.kg ?? s.profile.weightKg } }; }); toast(`Data ${shortDay(w.day)} dihapus`); }} aria-label={`Hapus data ${shortDay(w.day)}`} className="grid size-8 place-items-center rounded-md text-muted hover:bg-fg/10 hover:text-fg">
+                        <I.x width={14} height={14} />
+                      </button>
+                    </motion.li>
+                  );
+                })}
               </AnimatePresence>
             </ul>
           </Card>
