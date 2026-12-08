@@ -4,28 +4,38 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #ffffff;
-  --surface: #f7f7f8;
-  --surface-2: #eeeef0;
-  --line: #e0e0e4;
-  --fg: #09090b;
-  --muted: #52525b;
+  --bg: #dde4ee;
+  --surface: rgb(255 255 255 / 0.42);
+  --surface-2: rgb(255 255 255 / 0.5);
+  --line: rgb(15 23 42 / 0.11);
+  --glass-edge: rgb(255 255 255 / 0.8);
+  --edge: rgb(15 23 42 / 0.07); /* soft outer edge so glass reads on light backgrounds */
+  --fg: #0e1420;
+  --muted: #4a5568;
   --accent: #e5142a;
   --accent-dark: color-mix(in srgb, var(--accent) 66%, #000);
   --accent-ink: #c81024; /* accent as small text on light bg */
   --good: #1f7a3e;
   --warn: #8a5a00;
+  --orb-1: #ffffff;
+  --orb-2: #c4d0e2;
+  --orb-3: #f4f7fb;
 }
 .dark {
-  --bg: #09090b;
-  --surface: #111113;
-  --surface-2: #19191c;
-  --line: #26262b;
-  --fg: #fafafa;
-  --muted: #a1a1aa;
+  --bg: #0a0f19;
+  --surface: rgb(255 255 255 / 0.045);
+  --surface-2: rgb(255 255 255 / 0.07);
+  --line: rgb(255 255 255 / 0.1);
+  --glass-edge: rgb(255 255 255 / 0.11);
+  --edge: rgb(0 0 0 / 0.35);
+  --fg: #eef2f8;
+  --muted: #9aa5b8;
   --accent-ink: #ff4d5e;
   --good: #4ade80;
   --warn: #f5c66b;
+  --orb-1: #22355a;
+  --orb-2: #1a2948;
+  --orb-3: #2a3b5e;
 }
 
 @theme inline {
@@ -39,16 +49,41 @@
   --color-accent-ink: var(--accent-ink);
   --color-good: var(--good);
   --color-warn: var(--warn);
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-jakarta), var(--font-inter), sans-serif;
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+  --font-display: var(--font-manrope), system-ui, sans-serif;
 }
 
 html { background: var(--bg); color-scheme: light; }
 html.dark { color-scheme: dark; }
-body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); }
+body { color: var(--fg); font-family: var(--font-sans); }
 
-.display { font-family: var(--font-display); letter-spacing: -0.025em; font-weight: 700; line-height: 1.1; }
-.num { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+/* soft blurred orbs behind the glass, fixed so cards slide over them */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 26vmax at 92% 6%, var(--orb-1) 0 58%, transparent 72%),
+    radial-gradient(circle 34vmax at 2% 30%, var(--orb-2) 0 40%, transparent 72%),
+    radial-gradient(circle 40vmax at 78% 96%, var(--orb-3) 0 46%, transparent 74%),
+    radial-gradient(circle 22vmax at 30% 78%, var(--orb-1) 0 30%, transparent 70%);
+}
+
+@layer components {
+/* frosted panel: translucent fill, bright top edge, soft drop */
+.glass {
+  background: var(--surface);
+  border: 1px solid var(--glass-edge);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 10px 30px -14px var(--edge), 0 0 0 0.5px var(--edge);
+}
+}
+
+.display { font-family: var(--font-display); letter-spacing: -0.02em; font-weight: 600; line-height: 1.1; }
+.num { font-family: var(--font-display); font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 
 .live-dot { animation: live 1.6s ease-in-out infinite; }
 @keyframes live { 50% { opacity: .3; } }

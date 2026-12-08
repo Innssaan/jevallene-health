@@ -21,7 +21,7 @@ export function Stagger({ children, className }: { children: ReactNode; classNam
 
 export function Card({ children, className = "", ...rest }: HTMLMotionProps<"section">) {
   return (
-    <motion.section variants={rise} className={`relative min-w-0 rounded-2xl border border-line bg-surface p-4 ${className}`} {...rest}>
+    <motion.section variants={rise} className={`glass relative min-w-0 rounded-[26px] p-4 ${className}`} {...rest}>
       {children}
     </motion.section>
   );
@@ -206,7 +206,7 @@ export function LineChart({ data, labels, height = 160, color = "var(--accent)",
         <motion.span initial={{ scale: 0 }} animate={inView ? { scale: 1 } : {}} transition={{ delay: 1, type: "spring" }} className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4 ring-[color-mix(in_srgb,var(--accent)_25%,transparent)]" style={{ left: `${(pts.at(-1)![0] / W) * 100}%`, top: pts.at(-1)![1], background: color }} />
       )}
       {hover !== null && (
-        <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-md border border-line bg-surface px-2 py-0.5 text-[11px] font-semibold shadow-lg" style={{ left: `${(pts[hover][0] / W) * 100}%`, top: pts[hover][1] - 8 }}>
+        <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-full glass rounded-md bg-bg/80 px-2 py-0.5 text-[11px] font-semibold shadow-lg" style={{ left: `${(pts[hover][0] / W) * 100}%`, top: pts[hover][1] - 8 }}>
           {format(data[hover])}
           {labels?.[hover] ? <span className="ml-1 font-normal text-muted">{labels[hover]}</span> : null}
         </div>
@@ -336,7 +336,7 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/45 backdrop-blur-sm" />
           <motion.div
             role="dialog"
             aria-modal="true"
@@ -345,7 +345,7 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: "100%", opacity: 0 }}
             transition={{ type: "spring", stiffness: 420, damping: 40 }}
-            className={`relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface sm:rounded-3xl ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}
+            className={`relative flex max-h-[88dvh] w-full flex-col overflow-hidden glass rounded-t-[28px] bg-bg/75 sm:rounded-[28px] ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}
           >
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
               <h2 className="text-[15px] font-semibold">{title}</h2>
