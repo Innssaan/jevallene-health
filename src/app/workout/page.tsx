@@ -1,5 +1,7 @@
 "use client";
 
+import { HrPill } from "@/components/Devices";
+import { hrSummary } from "@/lib/ble";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -277,7 +279,7 @@ function History({ onStart }: { onStart: () => void }) {
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-[11px] font-bold">{DAY_SHORT[w.type]}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] font-medium">{DAY_LABEL[w.type]}</span>
-                <span className="text-[12px] text-muted">{shortDay(parseDay(w.date))} · {w.min} mnt · {w.ex.length} latihan</span>
+                <span className="text-[12px] text-muted">{shortDay(parseDay(w.date))} · {w.min} mnt · {w.ex.length} latihan{w.avgHr ? ` · ♥ ${w.avgHr} bpm` : ""}</span>
               </span>
               <span className="num text-[13px]">{fmt(volume(w))} kg</span>
               <I.chevron width={14} height={14} className={`text-muted transition-transform ${open === w.id ? "rotate-90" : ""}`} />
@@ -369,7 +371,7 @@ function Logger({ a, onFinish }: { a: ActiveWorkout; onFinish: (r: { log: Workou
       return;
     }
     const now = new Date();
-    const log: WorkoutLog = { id: crypto.randomUUID(), date: isoDay(now), type: a.type, min: Math.max(1, Math.round((now.getTime() - a.startedAt) / 60000)), ex };
+    const log: WorkoutLog = { id: crypto.randomUUID(), date: isoDay(now), type: a.type, min: Math.max(1, Math.round((now.getTime() - a.startedAt) / 60000)), ex, ...(hrSummary(a.startedAt) ?? {}) };
     const prs = newPRs(workouts, log);
     update((s) => ({ active: null, workouts: [...s.workouts, log] }));
     onFinish({ log, prs });
@@ -386,6 +388,7 @@ function Logger({ a, onFinish }: { a: ActiveWorkout; onFinish: (r: { log: Workou
           </p>
           <h1 className="display mt-0.5 text-[22px]">{meta?.name}</h1>
         </div>
+        <HrPill />
         <div className="flex gap-2">
           <Btn variant="ghost" size="sm" onClick={cancel}>Batal</Btn>
           <Btn size="sm" onClick={finish}><I.check width={14} height={14} /> Selesai</Btn>

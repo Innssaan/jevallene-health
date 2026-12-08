@@ -263,4 +263,9 @@ export const I = {
       <circle cx="12" cy="13.5" r="3.5" />
     </svg>
   ),
+  bluetooth: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M7 7l10 10-5 4V3l5 4L7 17" />
+    </svg>
+  ),
 };

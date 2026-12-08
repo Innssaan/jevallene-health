@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { DevicesCard } from "@/components/Devices";
 import { initials } from "@/components/Shell";
 import { I } from "@/components/icons";
 import { ACT, EXP } from "@/components/Onboarding";
@@ -158,6 +159,8 @@ export default function Settings() {
             </div>
           </Card>
         </div>
+
+        <DevicesCard />
 
         <Card className="lg:col-span-2">
           <CardHead title="Aplikasi & data" />

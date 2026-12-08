@@ -37,8 +37,8 @@ export default function Dashboard() {
   const change = lastW && first ? lastW.kg - first.kg : 0;
 
   const recent = [
-    ...workouts.map((w) => ({ id: w.id, date: w.date, title: DAY_LABEL[w.type], meta: `${w.min} mnt · ${fmt(volume(w))} kg`, href: "/workout", icon: "logo" as const })),
-    ...runs.map((r) => ({ id: r.id, date: r.date, title: `Lari ${fmt(r.km, 2)} km`, meta: `${pace(r.sec / r.km)} /km`, href: "/running", icon: "run" as const })),
+    ...workouts.map((w) => ({ id: w.id, date: w.date, title: DAY_LABEL[w.type], meta: `${w.min} mnt · ${fmt(volume(w))} kg${w.avgHr ? ` · ♥ ${w.avgHr}` : ""}`, href: "/workout", icon: "logo" as const })),
+    ...runs.map((r) => ({ id: r.id, date: r.date, title: `Lari ${fmt(r.km, 2)} km`, meta: `${pace(r.sec / r.km)} /km${r.avgHr ? ` · ♥ ${r.avgHr}` : ""}`, href: "/running", icon: "run" as const })),
   ]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 4);

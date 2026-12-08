@@ -100,7 +100,7 @@ export default function Running() {
                         </span>
                         <span className="min-w-0">
                           <span className="block text-[14px] font-medium">{fmt(r.km, 2)} km · {clock(r.sec)}</span>
-                          <span className="block text-[12px] text-muted">{shortDay(parseDay(r.date))} · {pace(r.sec / r.km)} /km</span>
+                          <span className="block text-[12px] text-muted">{shortDay(parseDay(r.date))} · {pace(r.sec / r.km)} /km{r.avgHr ? ` · ♥ ${r.avgHr} bpm` : ""}</span>
                         </span>
                       </button>
                       <button onClick={() => remove(r.id)} aria-label="Hapus lari" className="grid size-8 place-items-center rounded-lg text-muted hover:text-accent-ink">

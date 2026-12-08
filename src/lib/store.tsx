@@ -9,7 +9,7 @@ import { isoDay, useToday } from "./dates";
 import type { ActiveWorkout, DayType, Place, WorkoutLog } from "./program";
 import { TABLE, supabase } from "./supabase";
 
-export type RunLog = { id: string; date: string; km: number; sec: number; src: "gps" | "manual"; route?: [number, number][] };
+export type RunLog = { id: string; date: string; km: number; sec: number; src: "gps" | "manual"; route?: [number, number][]; avgHr?: number; maxHr?: number };
 export type BodyLog = { date: string; waist?: number; chest?: number; arm?: number; thigh?: number; fat?: number };
 export type WeightEntry = { date: string; kg: number };
 

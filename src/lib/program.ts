@@ -9,7 +9,7 @@ export const DAY_SHORT: Record<DayType, string> = { upper: "Upper", lower: "Lowe
 
 export type SetLog = { kg: number; reps: number };
 export type ExLog = { exId: string; sets: SetLog[] };
-export type WorkoutLog = { id: string; date: string; type: DayType; min: number; ex: ExLog[] };
+export type WorkoutLog = { id: string; date: string; type: DayType; min: number; ex: ExLog[]; avgHr?: number; maxHr?: number };
 /** in-progress session, kept in state so a reload mid-workout loses nothing */
 export type ActiveWorkout = { startedAt: number; type: DayType; ex: { exId: string; target: number; sets: (SetLog & { done: boolean })[] }[] };
 

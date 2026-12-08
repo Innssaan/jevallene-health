@@ -7,7 +7,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { RouteArt } from "@/components/Art";
 import { I } from "@/components/icons";
+import { HrPill } from "@/components/Devices";
 import { Switch } from "@/components/ui";
+import { hrSummary } from "@/lib/ble";
 import { clock, distKm, fmt, pace } from "@/lib/calc";
 import { isoDay } from "@/lib/dates";
 import { useStore } from "@/lib/store";
@@ -38,9 +40,11 @@ export default function LiveRun() {
   const still = useRef(0);
   const lastKm = useRef(0);
   const phaseRef = useRef<Phase>("ready");
+  const startedAt = useRef<number | null>(null); // first start, for the heart-rate window
 
   const go = (p: Phase) => {
     const now = Date.now();
+    if (p === "run" && startedAt.current === null) startedAt.current = now;
     setTime((c) => ({ moved: c.moved + (c.since !== null ? now - c.since : 0), since: p === "run" ? now : null }));
     phaseRef.current = p;
     setPhase(p);
@@ -124,7 +128,7 @@ export default function LiveRun() {
       if (confirm("Jarak masih di bawah 50 m. Buang lari ini?")) router.push("/running");
       return;
     }
-    update((st) => ({ runs: [...st.runs, { id: crypto.randomUUID(), date: isoDay(new Date()), km: Math.round(km * 100) / 100, sec: s, src: "gps", route: thin(track) }] }));
+    update((st) => ({ runs: [...st.runs, { id: crypto.randomUUID(), date: isoDay(new Date()), km: Math.round(km * 100) / 100, sec: s, src: "gps", route: thin(track), ...(hrSummary(startedAt.current ?? 0) ?? {}) }] }));
     toast(`Lari ${fmt(km, 2)} km tersimpan`, "good");
     router.push("/running");
   };
@@ -170,6 +174,7 @@ export default function LiveRun() {
         </AnimatePresence>
 
         <div className="text-center">
+          <HrPill className="mb-2" />
           <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Jarak (km)</div>
           <motion.div key={Math.floor(km * 10)} initial={{ scale: 1.04 }} animate={{ scale: 1 }} className="num text-[96px] leading-[0.95] sm:text-[120px]">
             {fmt(km, 2)}
