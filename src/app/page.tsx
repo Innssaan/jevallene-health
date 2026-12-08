@@ -66,7 +66,7 @@ export default function Dashboard() {
       <Stagger className="grid gap-3 lg:grid-cols-3">
         {/* today */}
         <Card className="overflow-hidden lg:col-span-2">
-          <HeroArt className="pointer-events-none absolute -right-16 -top-10 h-56 w-80 opacity-40 sm:opacity-60" />
+          <HeroArt className="pointer-events-none absolute -right-16 -top-10 hidden h-56 w-80 opacity-60 sm:block" />
           <div className="relative max-w-sm">
             <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">Hari ini</p>
             <h2 className="display mt-1 text-[26px] leading-tight">{active ? "Sesi sedang berjalan" : doneToday ? "Sudah beres hari ini" : DAY_LABEL[today]}</h2>

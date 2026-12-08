@@ -193,20 +193,21 @@ export function LineChart({ data, labels, height = 160, color = "var(--accent)",
         <motion.path d={area} fill={`url(#g${id})`} initial={{ opacity: 0 }} animate={inView ? { opacity: 1 } : {}} transition={{ delay: 0.6, duration: 0.5 }} />
         <motion.path d={d} fill="none" stroke={color} strokeWidth={2.2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={inView ? { pathLength: 1 } : {}} transition={{ duration: 1.1, ease: EASE }} />
         {hover !== null && <line x1={pts[hover][0]} x2={pts[hover][0]} y1={0} y2={height - 16} stroke="var(--muted)" strokeWidth={1} vectorEffect="non-scaling-stroke" opacity={0.5} />}
-        {labels?.map((l, i) =>
-          l ? (
-            <text key={i} x={pts[i][0]} y={height - 2} textAnchor={i === 0 ? "start" : i === labels.length - 1 ? "end" : "middle"} fontSize="11" fill="var(--muted)">
-              {l}
-            </text>
-          ) : null,
-        )}
       </svg>
+      {/* axis labels in HTML: svg text would stretch with preserveAspectRatio="none" */}
+      {labels?.map((l, i) =>
+        l ? (
+          <span key={i} aria-hidden className={`pointer-events-none absolute bottom-0 whitespace-nowrap text-[10px] leading-none text-muted ${i === 0 ? "" : i === labels.length - 1 ? "-translate-x-full" : "-translate-x-1/2"}`} style={{ left: `${(pts[i][0] / W) * 100}%` }}>
+            {l}
+          </span>
+        ) : null,
+      )}
       {/* end dot + hover dot are HTML so they stay round when the svg stretches */}
       {pts.length > 0 && (
         <motion.span initial={{ scale: 0 }} animate={inView ? { scale: 1 } : {}} transition={{ delay: 1, type: "spring" }} className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4 ring-[color-mix(in_srgb,var(--accent)_25%,transparent)]" style={{ left: `${(pts.at(-1)![0] / W) * 100}%`, top: pts.at(-1)![1], background: color }} />
       )}
       {hover !== null && (
-        <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-full glass rounded-md bg-bg/80 px-2 py-0.5 text-[11px] font-semibold shadow-lg" style={{ left: `${(pts[hover][0] / W) * 100}%`, top: pts[hover][1] - 8 }}>
+        <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-full glass rounded-md bg-bg/95 px-2 py-0.5 text-[11px] font-semibold shadow-lg" style={{ left: `${(pts[hover][0] / W) * 100}%`, top: pts[hover][1] - 8 }}>
           {format(data[hover])}
           {labels?.[hover] ? <span className="ml-1 font-normal text-muted">{labels[hover]}</span> : null}
         </div>
@@ -345,7 +346,7 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: "100%", opacity: 0 }}
             transition={{ type: "spring", stiffness: 420, damping: 40 }}
-            className={`relative flex max-h-[88dvh] w-full flex-col overflow-hidden glass rounded-t-[28px] bg-bg/75 sm:rounded-[28px] ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}
+            className={`relative flex max-h-[88dvh] w-full flex-col overflow-hidden glass rounded-t-[28px] bg-bg/95 sm:rounded-[28px] ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}
           >
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
               <h2 className="text-[15px] font-semibold">{title}</h2>

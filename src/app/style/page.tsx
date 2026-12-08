@@ -137,7 +137,7 @@ function Clothes({ onEdit }: { onEdit: () => void }) {
 
       <Card className="lg:col-span-2">
         <CardHead title="Lemari" sub={`${wardrobe.length} item · tersimpan di perangkat ini`} action={<Btn size="sm" onClick={() => setAdding({})}><I.plus width={14} height={14} /> Tambah</Btn>} />
-        <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <div className="-mx-1 mb-3 no-scrollbar flex gap-1.5 overflow-x-auto px-1 pb-1">
           {[{ v: "semua" as const, l: "Semua" }, ...CATS].map((c) => (
             <Chip key={c.v} active={cat === c.v} onClick={() => setCat(c.v)}>
               {c.l}
@@ -317,7 +317,7 @@ function Scent() {
     <Stagger className="grid gap-3 lg:grid-cols-2">
       <Card>
         <CardHead title="Pakai apa hari ini?" action={<Segmented id="when" label="Waktu" value={night ? "malam" : "siang"} onChange={(v) => setNight(v === "malam")} options={[{ value: "siang", label: "Siang" }, { value: "malam", label: "Malam" }]} />} />
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <div className="-mx-1 no-scrollbar flex gap-1.5 overflow-x-auto px-1 pb-1">
           {OCCASIONS.map((o) => (
             <Chip key={o.v} active={occ === o.v} onClick={() => setOcc(o.v)}>
               {o.l}

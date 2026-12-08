@@ -13,7 +13,7 @@ import { addDays, fmtDate, isoDay, parseDay, useToday, weekdayIdx } from "@/lib/
 import { CONCERNS, CONFLICTS, SKIN, STEP_LABEL, expiry, nightPlan, routine, type Product, type RStep, type StepId } from "@/lib/glow";
 import { useStore } from "@/lib/store";
 
-const NIGHT = { retinoid: ["Retinoid", "bg-accent text-white"], eksfoliasi: ["Eksfoliasi", "bg-warn/20 text-warn"], pulih: ["Pulih", "bg-surface-2 text-muted"] } as const;
+const NIGHT = { retinoid: ["Retinoid", "bg-accent text-white", "Retin"], eksfoliasi: ["Eksfoliasi", "bg-warn/20 text-warn", "Eksfo"], pulih: ["Pulih", "bg-surface-2 text-muted", "Pulih"] } as const;
 
 export default function Skin() {
   const { glow, glowToday, glowLog, toggleGlow, products, update, toast } = useStore();
@@ -53,9 +53,12 @@ export default function Skin() {
             <CardHead title="Jadwal malam" sub="Bahan aktif bergantian, tidak pernah di malam yang sama" />
             <div className="grid grid-cols-7 gap-1 text-center">
               {nights.map((n, i) => (
-                <div key={i} className={`rounded-xl py-2 ${NIGHT[n][1]} ${i === wd ? "ring-2 ring-fg/60" : ""}`}>
+                <div key={i} title={NIGHT[n][0]} className={`min-w-0 rounded-xl py-2 ${NIGHT[n][1]} ${i === wd ? "ring-2 ring-fg/60" : ""}`}>
                   <div className="text-[10px] opacity-80">{WEEKDAYS[i]}</div>
-                  <div className="text-[10px] font-semibold">{NIGHT[n][0]}</div>
+                  <div className="truncate px-0.5 text-[10px] font-semibold">
+                    <span className="sm:hidden">{NIGHT[n][2]}</span>
+                    <span className="hidden sm:inline">{NIGHT[n][0]}</span>
+                  </div>
                 </div>
               ))}
             </div>

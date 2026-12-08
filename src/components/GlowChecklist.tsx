@@ -43,7 +43,7 @@ export function GlowChecklist({ trained, rest, waterOk }: { trained: boolean; re
           );
           const cls = `flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 transition-colors ${x.done ? "bg-accent/10" : "bg-surface-2 hover:bg-fg/5"}`;
           return (
-            <li key={x.k}>
+            <li key={x.k} className="min-w-0">
               {x.auto ? (
                 x.href && !x.done ? <Link href={x.href} className={cls}>{body}</Link> : <div className={cls}>{body}</div>
               ) : (

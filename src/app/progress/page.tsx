@@ -259,7 +259,7 @@ function Awards() {
     <Stagger className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
       <Card>
         <CardHead title="Aktivitas 12 minggu" sub={`${st} hari beruntun · ${days.size} hari aktif total`} />
-        <div className="flex gap-1 overflow-x-auto" role="img" aria-label={`Peta aktivitas 12 minggu, ${st} hari beruntun`}>
+        <div className="no-scrollbar flex gap-1 overflow-x-auto" role="img" aria-label={`Peta aktivitas 12 minggu, ${st} hari beruntun`}>
           {weeks.map((w, i) => (
             <div key={i} className="flex flex-col gap-1">
               {w.map((d, j) => {

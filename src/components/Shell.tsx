@@ -101,7 +101,7 @@ function AppChrome({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <header className={`sticky top-0 z-40 border-b transition-colors duration-300 ${scrolled ? "border-line bg-bg/40 backdrop-blur-2xl" : "border-transparent"}`}>
+      <header className={`sticky top-0 z-40 border-b transition-colors duration-300 ${scrolled ? "border-line bg-bg/85 backdrop-blur-2xl" : "border-transparent"}`}>
         <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-4 sm:px-6">
           <Link href="/" aria-label="Jevallene Health, beranda" className="flex items-center gap-2">
             <Logo />
@@ -160,7 +160,9 @@ function AppChrome({ children }: { children: ReactNode }) {
         {children}
       </motion.main>
 
-      <nav aria-label="Navigasi bawah" className="glass fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-40 rounded-[26px] bg-bg/80 md:hidden">
+      {/* fade under the floating bar so scrolled content never shows in the gap below it */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[calc(96px+env(safe-area-inset-bottom))] bg-gradient-to-t from-bg via-bg/90 to-transparent md:hidden" />
+      <nav aria-label="Navigasi bawah" className="glass fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-40 rounded-[26px] bg-bg/95 md:hidden">
         <div className="grid h-16 grid-cols-5">
           {NAV.map((n) => {
             const on = isActive(path, n);
@@ -213,7 +215,7 @@ function SyncDot({ sync }: { sync: Sync }) {
     <span className="group relative grid size-9 place-items-center" role="status" aria-label={l}>
       <I.cloud width={17} height={17} className="text-muted" />
       <span className={`absolute right-2 top-2 size-1.5 rounded-full ${c}`} />
-      <span className="pointer-events-none absolute right-0 top-10 z-50 hidden w-max max-w-56 glass rounded-lg bg-bg/80 px-2.5 py-1.5 text-[11px] group-hover:block">{l}</span>
+      <span className="pointer-events-none absolute right-0 top-10 z-50 hidden w-max max-w-56 glass rounded-lg bg-bg/95 px-2.5 py-1.5 text-[11px] group-hover:block">{l}</span>
     </span>
   );
 }
@@ -271,7 +273,7 @@ function Toasts() {
     <div aria-live="polite" className="pointer-events-none fixed bottom-24 left-1/2 z-[70] flex w-max max-w-[92vw] -translate-x-1/2 flex-col items-center gap-2 md:bottom-6">
       <AnimatePresence>
         {toasts.map((x) => (
-          <motion.div key={x.id} layout initial={{ opacity: 0, y: 16, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }} transition={{ type: "spring", stiffness: 500, damping: 32 }} className="flex items-center gap-2 glass rounded-2xl bg-bg/80 px-3 py-2 text-[13px] font-medium">
+          <motion.div key={x.id} layout initial={{ opacity: 0, y: 16, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }} transition={{ type: "spring", stiffness: 500, damping: 32 }} className="flex items-center gap-2 glass rounded-2xl bg-bg/95 px-3 py-2 text-[13px] font-medium">
             <span className={`grid size-5 shrink-0 place-items-center rounded-full text-white ${x.tone === "warn" ? "bg-warn" : "bg-accent"}`}>{x.tone === "warn" ? "!" : <I.check width={11} height={11} />}</span>
             {x.text}
           </motion.div>

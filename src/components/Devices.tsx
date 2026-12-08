@@ -60,12 +60,12 @@ export function DevicesCard() {
 function Row({ icon, title, hint, status, name, error, live, disabled, onConnect, onDisconnect }: { icon: React.ReactNode; title: string; hint: string; status: Status; name?: string; error?: string; live?: string; disabled: boolean; onConnect: () => void; onDisconnect: () => void }) {
   const [label, tone] = STATUS[status];
   return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-surface-2 p-3">
+    <div className="flex min-w-0 flex-col gap-2 rounded-2xl bg-surface-2 p-3">
       <div className="flex items-center gap-2.5">
         <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${status === "on" ? "bg-accent text-white" : "bg-bg text-muted"}`}>{icon}</span>
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-semibold">{title}</div>
-          <div className="truncate text-[11px] text-muted">{status === "on" && name ? name : hint}</div>
+          <div className="line-clamp-2 text-[11px] text-muted">{status === "on" && name ? name : hint}</div>
         </div>
         <Pill tone={tone}>{label}</Pill>
       </div>

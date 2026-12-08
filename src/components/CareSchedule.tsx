@@ -44,7 +44,7 @@ export function CareSchedule() {
             {sorted.map((c) => {
               const st = careStatus(c, today);
               return (
-                <motion.li layout key={c.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${st.tone === "warn" ? "bg-warn/10 ring-1 ring-warn/40" : "bg-surface-2"}`}>
+                <motion.li layout key={c.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className={`flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 ${st.tone === "warn" ? "bg-warn/10 ring-1 ring-warn/40" : "bg-surface-2"}`}>
                   <button onClick={() => setEdit(c)} className="min-w-0 flex-1 text-left" aria-label={`Ubah ${c.name}`}>
                     <div className="truncate text-[13px] font-semibold">{c.name}</div>
                     <div className="flex items-center gap-1.5 text-[11px] text-muted">
