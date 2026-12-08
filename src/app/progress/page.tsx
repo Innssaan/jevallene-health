@@ -1,217 +1,326 @@
 "use client";
 
-import { motion } from "motion/react";
-import Link from "next/link";
-import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { ChartArt, ScaleArt } from "@/components/Art";
 import { I } from "@/components/icons";
-import { BarChart, Card, CardHead, CountUp, LineChart, PageTitle, Pill, Ring, Segmented, Stagger } from "@/components/ui";
-import { fmt, weightPlan } from "@/lib/calc";
-import { addDays, fmtDate, isoDay, mondayOf, useToday } from "@/lib/dates";
-import { RUN_HISTORY, WORKOUT_HISTORY } from "@/lib/data";
-import { useStore } from "@/lib/store";
-import { achievements, adaptive, streak, weightSeries } from "@/lib/progress";
 import { ProgressPhotos, usePhotos } from "@/components/ProgressPhotos";
+import { Btn, Card, CardHead, CountUp, Empty, Field, LineChart, PageTitle, Segmented, Sheet, Stagger } from "@/components/ui";
+import { WeightCoach } from "@/components/WeightCoach";
+import { WeightSheet } from "@/components/WeightSheet";
+import { fmt, weightPlan } from "@/lib/calc";
+import { EXERCISES } from "@/lib/data";
+import { addDays, fmtDate, isoDay, mondayOf, parseDay, shortDay, useToday } from "@/lib/dates";
+import { bests } from "@/lib/program";
+import { achievements, avg7, streak, trendPerWeek, weightSeries } from "@/lib/progress";
+import { useStore, type BodyLog } from "@/lib/store";
 
-const PERIODS = {
-  week: { label: "minggu lalu", score: 82, delta: 4, vol: [5.7, 5.9, 6.1, 6.3], volPrev: [5.4, 5.6, 5.9, 6.0], labels: ["Upper A", "Lower A", "Upper B", "Lower B"], km: 18.4, kmPrev: 15.1 },
-  month: { label: "bulan lalu", score: 86, delta: 9, vol: [22.1, 23.4, 24.6, 26.3], volPrev: [20.4, 21.0, 22.2, 23.1], labels: ["Mg 1", "Mg 2", "Mg 3", "Mg 4"], km: 68.2, kmPrev: 53.7 },
-  q: { label: "kuartal lalu", score: 79, delta: 12, vol: [78, 88, 96.4], volPrev: [70, 74, 80], labels: ["Sep", "Okt", "Nov"], km: 181, kmPrev: 142 },
-};
-const KCAL = [2050, 2140, 2230, 1980, 2190, 2480, 2410, 2120, 2210, 2160, 1950, 2240, 2190, 2160];
+type Tab = "weight" | "plan" | "body" | "awards";
 
-export default function Progress() {
-  const { t, settings, profile, weightLog, foodHistory, water } = useStore();
-  const [p, setP] = useState<keyof typeof PERIODS>("month");
-  const d = PERIODS[p];
-  const now = useToday();
-  const photos = usePhotos();
-  const series = now ? weightSeries(weightLog, now) : [];
-  const span = p === "week" ? 7 : p === "month" ? 30 : 90;
-  const startW = series.find((x) => now && now.getTime() - x.day.getTime() <= span * 864e5);
-  const changeKg = startW && series.length ? Math.round((series[series.length - 1].kg - startW.kg) * 10) / 10 : 0;
-  const adapt = now ? adaptive(profile, series, now) : null;
-  const waterGoal = Math.round(weightPlan(profile).waterMl / 100) * 100;
-  // any logged activity counts toward the streak: weigh-in, food, water, workout
-  const active = new Set<string>([
-    ...series.map((x) => isoDay(x.day)),
-    ...foodHistory.flatMap((f) => (f.date ? [f.date] : [])),
-    ...Object.keys(water).filter((k) => water[k] > 0),
-    ...(now ? WORKOUT_HISTORY.map((w) => isoDay(addDays(now, -w.ago))) : []),
-  ]);
-  const days = now ? streak(active, now) : 0;
-  const first = series[0]?.kg ?? profile.weightKg;
-  const badges = achievements({
-    streak: days,
-    weighIns: series.length,
-    changeKg: (series[series.length - 1]?.kg ?? first) - first,
-    goal: profile.goal,
-    waterDays: Object.values(water).filter((ml) => ml >= waterGoal).length,
-    photos: photos.length,
-    workouts: WORKOUT_HISTORY.length,
-    reachedTarget: profile.goal !== "maintain" && (profile.goal === "cut" ? profile.weightKg <= profile.targetKg : profile.weightKg >= profile.targetKg),
-  });
-  const label = p === "month" && now ? fmtDate(new Date(now.getFullYear(), now.getMonth() - 1, 1), { month: "long" }) : d.label;
+export default function Page() {
+  return (
+    <Suspense>
+      <Progress />
+    </Suspense>
+  );
+}
+
+function Progress() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>("weight");
+  const [weigh, setWeigh] = useState(false);
+
+  // ?log=1 (from search / dashboard) opens the weigh-in sheet once
+  useEffect(() => {
+    if (params.get("log") !== "1") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL intent arrives after navigation
+    setWeigh(true);
+    router.replace("/progress", { scroll: false });
+  }, [params, router]);
 
   return (
     <>
-      <PageTitle title={t("analytics")} sub={`Dibandingkan dengan ${label}`}>
-        <Segmented id="period" label="Periode" value={p} onChange={setP} options={[{ value: "week", label: "Minggu" }, { value: "month", label: "Bulan" }, { value: "q", label: "3 Bulan" }]} />
+      <PageTitle title="Progres">
+        <Segmented id="ptab" label="Bagian" value={tab} onChange={setTab} options={[{ value: "weight", label: "Berat" }, { value: "plan", label: "Rencana" }, { value: "body", label: "Tubuh" }, { value: "awards", label: "Pencapaian" }]} />
       </PageTitle>
-
-      <Stagger className="flex flex-col gap-3" key={p}>
-        <div className="grid gap-3 lg:grid-cols-[1fr_2fr]">
-          <Card className="grain stripes relative flex flex-col justify-between gap-6 overflow-hidden !border-accent !bg-accent text-white">
-            <div className="text-xs font-bold uppercase tracking-[0.16em]">Skor konsistensi</div>
-            <div className="flex items-end gap-3">
-              <CountUp value={d.score} className="text-[88px] leading-[0.8]" />
-              <span className="mb-2 rounded-full bg-white px-2.5 py-1 text-sm font-extrabold text-[#111]">+{d.delta}</span>
-            </div>
-            <p className="text-sm font-semibold text-white/90">15 dari 16 sesi workout, 11 dari 12 lari, 24 hari target kalori tercapai.</p>
-          </Card>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-            {[
-              { l: "Berat badan", v: changeKg, d: 1, u: "kg", s: adapt?.status === "ok" ? "sesuai rencana" : adapt?.status === "slow" ? "lebih lambat" : adapt?.status === "fast" ? "lebih cepat" : adapt?.status === "wrong" ? "berlawanan arah" : "data kurang", tone: adapt?.status === "ok" ? "good" : adapt?.status === "data" ? "neutral" : "warn" },
-              { l: "Volume latihan", v: d.vol.reduce((a, b) => a + b, 0), d: 1, u: "ton", s: `+${Math.round((d.vol.reduce((a, b) => a + b) / d.volPrev.reduce((a, b) => a + b) - 1) * 100)}%`, tone: "good" },
-              { l: "Jarak lari", v: d.km, d: 1, u: "km", s: `+${fmt(d.km - d.kmPrev, 1)} km`, tone: "good" },
-              { l: "Protein rata-rata", v: 138, d: 0, u: "g", s: "95% target", tone: "neutral" },
-              { l: "Hidrasi rata-rata", v: 2.5, d: 1, u: "L", s: "89% target", tone: "warn" },
-              { l: "Pace rata-rata", v: 5.42, d: 2, u: "/km", s: "−11 dtk/km", tone: "good" },
-            ].map((s) => (
-              <Card key={s.l}>
-                <div className="text-xs text-muted">{s.l}</div>
-                <div className="my-1"><CountUp value={s.v} decimals={s.d} className="text-[28px] leading-none" /> <span className="text-sm font-bold">{s.u}</span></div>
-                <Pill tone={s.tone as "good"}>{s.s}</Pill>
-              </Card>
-            ))}
-          </div>
-        </div>
-
-        {now && <Heatmap now={now} />}
-
-        <div className="grid gap-3 lg:grid-cols-2">
-          <Card hover={false}>
-            <CardHead
-              title="Workout analytics · volume (ton)"
-              action={<div className="flex gap-3 text-xs text-muted"><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-accent" />Sekarang</span><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-muted/50" />Sebelumnya</span></div>}
-            />
-            <BarChart labels={d.labels} ariaLabel="Volume latihan per periode dibanding periode sebelumnya" series={[{ name: "Sebelumnya", values: d.volPrev, color: "color-mix(in srgb, var(--muted) 45%, transparent)" }, { name: "Sekarang", values: d.vol, color: "var(--accent)" }]} />
-          </Card>
-          <Card hover={false}>
-            <CardHead title="Nutrition trends · kalori harian" action={<Pill>Target 2.200</Pill>} />
-            <LineChart data={KCAL} height={200} ariaLabel="Kalori harian 14 hari terakhir, akhir pekan lebih tinggi" format={(v) => `${fmt(v)} kkal`} labels={["", "", "", "", "", "Sab", "Min", "", "", "", "", "", "Sab", "Min"]} />
-            <p className="mt-2 text-[13px] text-muted">Akhir pekan rata-rata <b className="text-fg">260 kkal</b> di atas target.</p>
-          </Card>
-        </div>
-
-        <div className="grid gap-3 lg:grid-cols-3">
-          <Card hover={false}>
-            <CardHead title="Personal Records" />
-            <ul className="flex flex-col gap-2">
-              {[["Back Squat · 1RM est.", "105 kg", "+5"], ["Bench Press · 8 rep", "70 kg", "+2,5"], ["Lari 5 km", "26:54", "−41 dtk"], ["Pull-up · maks rep", "11", "+2"]].map(([l, v, dl], i) => (
-                <motion.li key={l} initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 + i * 0.08 }} className="flex items-center justify-between rounded-xl bg-surface-2 px-3.5 py-3 text-sm">
-                  <span className="flex items-center gap-2"><I.trophy width={16} height={16} className="text-accent-ink" />{l}</span>
-                  <span><span className="num text-lg">{v}</span> <span className="text-xs font-bold text-good">{dl}</span></span>
-                </motion.li>
-              ))}
-            </ul>
-          </Card>
-          <Card hover={false}>
-            <CardHead title="Goal progress" />
-            <div className="grid grid-cols-3 gap-2 text-center text-xs">
-              {[{ v: 0.45, l: "Berat 68 kg", s: "±10 minggu", c: "var(--accent)" }, { v: 0.6, l: "10K < 55 m", s: "PR 58:20", c: "#f5a524" }, { v: 0.7, l: "Bench 80 kg", s: "saat ini 70", c: "var(--fg)" }].map((g) => (
-                <div key={g.l} className="flex flex-col items-center gap-2">
-                  <Ring value={g.v} size={92} color={g.c} label={`${g.l} ${Math.round(g.v * 100)} persen`}>
-                    <span className="num text-xl">{Math.round(g.v * 100)}%</span>
-                  </Ring>
-                  <b className="text-[13px]">{g.l}</b>
-                  <span className="text-muted">{g.s}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-          <Card hover={false}>
-            <CardHead title="Pencapaian" action={<Link href="/settings" className="text-xs font-semibold text-accent-ink">Atur gamifikasi</Link>} />
-            {settings.gamification ? (
-              <>
-                <p className="mb-3 text-[13px] text-muted">
-                  Streak aktif: <b className="text-fg">{days} hari</b> {days === 0 ? "· catat apa saja hari ini untuk memulai" : "· timbang, makan, air, atau latihan dihitung"}
-                </p>
-                <ul className="grid grid-cols-4 gap-3 text-center text-[11px]">
-                  {badges.map((x, i) => (
-                    <motion.li key={x.id} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", delay: 0.1 + i * 0.05 }} title={x.on ? "Tercapai" : `${Math.round(x.progress * 100)}%`}>
-                      <div className={`num relative mx-auto mb-1.5 grid size-12 place-items-center overflow-hidden rounded-xl text-base ${x.on ? "bg-accent text-white" : "border border-dashed border-line text-muted"}`}>
-                        {x.badge}
-                        {!x.on && <span className="absolute inset-x-0 bottom-0 bg-accent/25" style={{ height: `${x.progress * 100}%` }} />}
-                      </div>
-                      <span className={x.on ? "" : "text-muted"}>{x.label}</span>
-                      <span className="sr-only">{x.on ? ", tercapai" : `, ${Math.round(x.progress * 100)} persen`}</span>
-                    </motion.li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="text-sm text-muted">Gamifikasi dimatikan. Aktifkan di Pengaturan untuk melihat badge dan streak.</p>
-            )}
-          </Card>
-          <ProgressPhotos />
-        </div>
-      </Stagger>
+      <AnimatePresence mode="wait">
+        <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+          {tab === "weight" && <Weight onLog={() => setWeigh(true)} />}
+          {tab === "plan" && (
+            <Stagger>
+              <WeightCoach />
+            </Stagger>
+          )}
+          {tab === "body" && <Body />}
+          {tab === "awards" && <Awards />}
+        </motion.div>
+      </AnimatePresence>
+      <WeightSheet open={weigh} onClose={() => setWeigh(false)} />
     </>
   );
 }
 
-// deterministic pseudo-random so the same day always shows the same history
-const hash = (n: number) => {
-  const x = Math.sin(n * 12.9898) * 43758.5453;
-  return x - Math.floor(x);
-};
+function Weight({ onLog }: { onLog: () => void }) {
+  const { weightLog, profile, update, toast } = useStore();
+  const now = useToday();
+  const [range, setRange] = useState<"30" | "90" | "all">("90");
+  if (!now) return null;
+  const series = weightSeries(weightLog, now);
+  const shown = range === "all" ? series : series.filter((p) => now.getTime() - p.day.getTime() <= Number(range) * 864e5);
+  const avg = avg7(series, now);
+  const trend = trendPerWeek(series, now);
+  const first = series[0]?.kg;
+  const last = series.at(-1)?.kg;
 
-function Heatmap({ now }: { now: Date }) {
-  const WEEKS = 12;
-  const start = addDays(mondayOf(now), -(WEEKS - 1) * 7);
-  const days = Array.from({ length: WEEKS * 7 }, (_, i) => {
-    const d = addDays(start, i);
-    const ago = Math.round((now.getTime() - d.getTime()) / 864e5);
-    const dow = (d.getDay() + 6) % 7;
-    let lvl = 0;
-    if (ago < 0) lvl = -1;
-    else if (WORKOUT_HISTORY.some((h) => h.ago === ago) && RUN_HISTORY.some((r) => r.ago === ago)) lvl = 3;
-    else if (WORKOUT_HISTORY.some((h) => h.ago === ago)) lvl = 2;
-    else if (RUN_HISTORY.some((r) => r.ago === ago)) lvl = 1;
-    else if (ago > 10) {
-      // older history: 4-day split Mon/Tue/Fri/Sat + runs, ~85% adherence
-      const r = hash(Math.floor(d.getTime() / 864e5));
-      const planned = [0, 1, 4, 5].includes(dow);
-      lvl = planned ? (r < 0.85 ? (r < 0.25 ? 3 : 2) : 0) : r < 0.3 ? 1 : 0;
-    }
-    return { d, lvl, ago };
-  });
-  const active = days.filter((x) => x.lvl > 0).length;
-  const shade = ["var(--surface-2)", "color-mix(in srgb, var(--accent) 35%, var(--surface-2))", "color-mix(in srgb, var(--accent) 70%, var(--surface-2))", "var(--accent)"];
+  const remove = (date: string) => {
+    update((s) => {
+      const log = s.weightLog.filter((w) => w.date !== date);
+      return { weightLog: log, profile: { ...s.profile, weightKg: log.at(-1)?.kg ?? s.profile.weightKg } };
+    });
+    toast("Catatan dihapus");
+  };
+
+  if (!series.length)
+    return (
+      <Card>
+        <Empty art={<ScaleArt />} title="Belum ada catatan berat" text="Timbang kapan saja, pagi hari setelah ke toilet paling konsisten." action={<Btn onClick={onLog}><I.plus width={14} height={14} /> Catat berat</Btn>} />
+      </Card>
+    );
+
   return (
-    <Card hover={false}>
-      <CardHead title={`Aktivitas 12 minggu · ${active} hari aktif`} />
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        <div className="grid shrink-0 grid-rows-7 gap-1 pr-1 text-[10px] text-muted">
-          {["Sen", "", "Rab", "", "Jum", "", "Min"].map((l, i) => <span key={i} className="h-3.5 leading-[14px]">{l}</span>)}
+    <Stagger className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
+      <Card>
+        <CardHead title="Tren berat" action={<Segmented id="wr" label="Rentang" value={range} onChange={setRange} options={[{ value: "30", label: "30h" }, { value: "90", label: "90h" }, { value: "all", label: "Semua" }]} />} />
+        <div className="mb-3 grid grid-cols-3 gap-3">
+          <div>
+            <div className="flex items-baseline gap-1"><CountUp value={last!} decimals={1} className="text-[24px] leading-none" /><span className="text-[12px] text-muted">kg</span></div>
+            <div className="mt-1 text-[12px] text-muted">terakhir</div>
+          </div>
+          <div>
+            <div className="num text-[24px] leading-none">{avg ? fmt(avg, 1) : "–"}</div>
+            <div className="mt-1 text-[12px] text-muted">rata-rata 7 hari</div>
+          </div>
+          <div>
+            <div className={`num text-[24px] leading-none ${trend === null ? "" : (profile.goal === "bulk" ? trend > 0 : trend < 0) ? "text-good" : profile.goal === "maintain" ? "" : "text-warn"}`}>
+              {trend === null ? "–" : `${trend > 0 ? "+" : ""}${fmt(trend, 2)}`}
+            </div>
+            <div className="mt-1 text-[12px] text-muted">kg/minggu</div>
+          </div>
         </div>
-        <div className="grid grid-flow-col grid-rows-7 gap-1">
-          {days.map((x, i) => (
-            <motion.span
-              key={i}
-              title={`${fmtDate(x.d, { weekday: "short", day: "numeric", month: "short" })}${x.lvl > 0 ? ["", " · lari", " · workout", " · workout + lari"][x.lvl] : x.lvl === 0 ? " · istirahat" : ""}`}
-              initial={{ opacity: 0, scale: 0.4 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: Math.floor(i / 7) * 0.03 }}
-              className={`size-3.5 rounded-[3px] ${x.ago === 0 ? "ring-1 ring-fg" : ""}`}
-              style={{ background: x.lvl < 0 ? "transparent" : shade[x.lvl], border: x.lvl < 0 ? "1px dashed var(--line)" : undefined }}
-            />
+        {shown.length > 1 ? (
+          <LineChart
+            key={range}
+            data={shown.map((p) => p.kg)}
+            labels={shown.map((p, i) => (i === 0 || i === shown.length - 1 ? fmtDate(p.day, { day: "numeric", month: "short" }) : ""))}
+            height={170}
+            format={(v) => `${fmt(v, 1)} kg`}
+            target={profile.goal === "maintain" ? undefined : profile.targetKg}
+            ariaLabel="Grafik berat badan"
+          />
+        ) : (
+          <p className="rounded-xl bg-surface-2 py-8 text-center text-[13px] text-muted">Grafik muncul setelah 2 catatan di rentang ini.</p>
+        )}
+        {first !== undefined && last !== undefined && series.length > 1 && (
+          <p className="mt-2 text-[12px] text-muted">
+            {last - first > 0 ? "+" : ""}
+            {fmt(last - first, 1)} kg sejak {shortDay(series[0].day)}
+            {profile.goal !== "maintain" && ` · ${fmt(Math.abs(profile.targetKg - last), 1)} kg lagi ke target`}
+          </p>
+        )}
+      </Card>
+      <Card>
+        <CardHead title="Catatan" action={<Btn size="sm" onClick={onLog}><I.plus width={13} height={13} /> Catat</Btn>} />
+        <ul className="flex max-h-80 flex-col overflow-y-auto">
+          <AnimatePresence initial={false}>
+            {[...weightLog].reverse().map((w, i, arr) => {
+              const prev = arr[i + 1];
+              const d = prev ? w.kg - prev.kg : 0;
+              return (
+                <motion.li key={w.date} layout exit={{ opacity: 0, height: 0 }} className="group flex items-center gap-3 border-b border-line py-2 last:border-0">
+                  <span className="flex-1 text-[13px] text-muted">{shortDay(parseDay(w.date))}</span>
+                  {prev && <span className={`text-[12px] ${d === 0 ? "text-muted" : (profile.goal === "bulk" ? d > 0 : d < 0) ? "text-good" : "text-warn"}`}>{d > 0 ? "+" : ""}{fmt(d, 1)}</span>}
+                  <span className="num w-16 text-right text-[14px]">{fmt(w.kg, 1)}</span>
+                  <button onClick={() => remove(w.date)} aria-label={`Hapus catatan ${w.date}`} className="grid size-8 place-items-center rounded-lg text-muted opacity-60 hover:text-accent-ink group-hover:opacity-100">
+                    <I.trash width={13} height={13} />
+                  </button>
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
+        </ul>
+      </Card>
+    </Stagger>
+  );
+}
+
+const PARTS: { k: Exclude<keyof BodyLog, "date">; l: string; u: string; good: "down" | "up" }[] = [
+  { k: "waist", l: "Pinggang", u: "cm", good: "down" },
+  { k: "chest", l: "Dada", u: "cm", good: "up" },
+  { k: "arm", l: "Lengan", u: "cm", good: "up" },
+  { k: "thigh", l: "Paha", u: "cm", good: "up" },
+  { k: "fat", l: "Lemak tubuh", u: "%", good: "down" },
+];
+
+function Body() {
+  const { body } = useStore();
+  const [adding, setAdding] = useState(false);
+  const sorted = [...body].sort((a, b) => a.date.localeCompare(b.date));
+  const latest = (k: (typeof PARTS)[number]["k"]) => sorted.filter((b) => b[k] !== undefined);
+
+  return (
+    <Stagger className="grid gap-3 lg:grid-cols-2">
+      <Card>
+        <CardHead title="Ukuran tubuh" sub="Sebulan sekali, pagi hari, di titik yang sama" action={<Btn size="sm" onClick={() => setAdding(true)}><I.plus width={13} height={13} /> Ukur</Btn>} />
+        {sorted.length ? (
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {PARTS.map((p) => {
+              const l = latest(p.k);
+              const v = l.at(-1)?.[p.k];
+              const d = l.length > 1 ? (v as number) - (l[0][p.k] as number) : 0;
+              return (
+                <li key={p.k} className="rounded-xl bg-surface-2 p-3">
+                  <div className="text-[12px] text-muted">{p.l}</div>
+                  <div className="num text-[20px]">{v !== undefined ? `${fmt(v, 1)}` : "–"}<span className="text-[12px] text-muted"> {p.u}</span></div>
+                  {d !== 0 && <div className={`text-[11px] font-semibold ${(p.good === "down" ? d < 0 : d > 0) ? "text-good" : "text-warn"}`}>{d > 0 ? "+" : ""}{fmt(d, 1)} sejak awal</div>}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <Empty compact art={<ChartArt />} title="Belum ada ukuran" text="Lingkar pinggang turun = lemak turun, meski timbangan diam." />
+        )}
+      </Card>
+      <ProgressPhotos />
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Ukur tubuh">
+        <BodyForm onDone={() => setAdding(false)} />
+      </Sheet>
+    </Stagger>
+  );
+}
+
+function BodyForm({ onDone }: { onDone: () => void }) {
+  const { update, toast } = useStore();
+  const [v, setV] = useState<Record<string, string>>({});
+  const parsed = Object.fromEntries(PARTS.flatMap((p) => {
+    const n = Number((v[p.k] ?? "").replace(",", "."));
+    return v[p.k] && n > 0 && n < (p.u === "%" ? 70 : 250) ? [[p.k, n]] : [];
+  })) as Partial<BodyLog>;
+  const any = Object.keys(parsed).length > 0;
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!any) return;
+        const date = isoDay(new Date());
+        update((s) => ({ body: [...s.body.filter((b) => b.date !== date), { ...s.body.find((b) => b.date === date), ...parsed, date }] }));
+        toast("Ukuran disimpan", "good");
+        onDone();
+      }}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        {PARTS.map((p, i) => (
+          <Field key={p.k} label={p.l} suffix={p.u} inputMode="decimal" autoFocus={i === 0} value={v[p.k] ?? ""} onChange={(e) => setV({ ...v, [p.k]: e.target.value })} />
+        ))}
+      </div>
+      <p className="text-[12px] text-muted">Isi yang kamu ukur saja. Mengukur lagi hari ini akan memperbarui angka hari ini.</p>
+      <Btn size="lg" type="submit" disabled={!any}>Simpan</Btn>
+    </form>
+  );
+}
+
+function Awards() {
+  const { profile, weightLog, workouts, runs, foodHistory, water } = useStore();
+  const photos = usePhotos();
+  const now = useToday();
+  if (!now) return null;
+  const days = new Set([...workouts.map((w) => w.date), ...runs.map((r) => r.date), ...weightLog.map((w) => w.date), ...foodHistory.map((f) => f.date ?? ""), ...Object.keys(water).filter((d) => water[d] > 0)]);
+  const st = streak(days, now);
+  const waterGoal = Math.round(weightPlan(profile).waterMl / 100) * 100;
+  const first = weightLog[0]?.kg ?? profile.weightKg;
+  const badges = achievements({
+    streak: st,
+    weighIns: weightLog.length,
+    changeKg: (weightLog.at(-1)?.kg ?? first) - first,
+    goal: profile.goal,
+    waterDays: Object.values(water).filter((ml) => ml >= waterGoal).length,
+    photos: photos.length,
+    workouts: workouts.length,
+    reachedTarget: profile.goal !== "maintain" && weightLog.length > 0 && (profile.goal === "cut" ? profile.weightKg <= profile.targetKg : profile.weightKg >= profile.targetKg),
+  });
+  const prs = Object.entries(bests(workouts)).sort((a, b) => b[1].e1rm - a[1].e1rm).slice(0, 6);
+  // 12-week activity heatmap, Monday-first columns
+  const start = addDays(mondayOf(now), -77);
+  const weeks = Array.from({ length: 12 }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)));
+
+  return (
+    <Stagger className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
+      <Card>
+        <CardHead title="Aktivitas 12 minggu" sub={`${st} hari beruntun · ${days.size} hari aktif total`} />
+        <div className="flex gap-1 overflow-x-auto" role="img" aria-label={`Peta aktivitas 12 minggu, ${st} hari beruntun`}>
+          {weeks.map((w, i) => (
+            <div key={i} className="flex flex-col gap-1">
+              {w.map((d, j) => {
+                const iso = isoDay(d);
+                const lift = workouts.some((x) => x.date === iso) || runs.some((x) => x.date === iso);
+                const any = days.has(iso);
+                return (
+                  <motion.span
+                    key={j}
+                    initial={{ opacity: 0, scale: 0.4 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: (i * 7 + j) * 0.004 }}
+                    title={`${shortDay(d)}${lift ? " · latihan" : any ? " · tercatat" : ""}`}
+                    className={`size-4 rounded-[4px] sm:size-5 ${d > now ? "opacity-0" : lift ? "bg-accent" : any ? "bg-accent/35" : "bg-surface-2"}`}
+                  />
+                );
+              })}
+            </div>
           ))}
         </div>
-      </div>
-      <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted">
-        Istirahat {shade.map((c, i) => <span key={i} className="size-3 rounded-[3px]" style={{ background: c }} />)} Workout + lari
-      </div>
-    </Card>
+        <p className="mt-2 flex items-center gap-3 text-[11px] text-muted">
+          <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-accent" /> latihan/lari</span>
+          <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-accent/35" /> catatan lain</span>
+        </p>
+      </Card>
+
+      <Card>
+        <CardHead title="Rekor angkat" sub="Estimasi 1RM terbaik" />
+        {prs.length ? (
+          <ul className="flex flex-col divide-y divide-line">
+            {prs.map(([id, b]) => (
+              <li key={id} className="flex items-center gap-3 py-2">
+                <I.trophy width={14} height={14} className="text-accent-ink" />
+                <span className="min-w-0 flex-1 truncate text-[14px]">{EXERCISES.find((e) => e.id === id)?.name ?? id}</span>
+                <span className="text-[12px] text-muted">{fmt(b.set.kg, 1)}×{b.set.reps}</span>
+                <span className="num w-16 text-right text-[14px]">{fmt(b.e1rm)} kg</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[13px] text-muted">Selesaikan sesi latihan beban untuk melihat rekormu.</p>
+        )}
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHead title="Lencana" sub={`${badges.filter((b) => b.on).length} dari ${badges.length} terbuka`} />
+        <ul className="grid grid-cols-4 gap-3 sm:grid-cols-8">
+          {badges.map((b, i) => (
+            <motion.li key={b.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className="flex flex-col items-center gap-1.5 text-center" title={b.label}>
+              <span className="relative grid size-14 place-items-center">
+                <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90" aria-hidden>
+                  <circle cx="28" cy="28" r="25" fill="none" stroke="var(--surface-2)" strokeWidth="4" />
+                  <motion.circle cx="28" cy="28" r="25" fill="none" stroke="var(--accent)" strokeWidth="4" strokeLinecap="round" strokeDasharray={157} initial={{ strokeDashoffset: 157 }} animate={{ strokeDashoffset: 157 * (1 - b.progress) }} transition={{ delay: 0.2 + i * 0.04, duration: 0.9 }} />
+                </svg>
+                <span className={`num text-[15px] ${b.on ? "text-accent-ink" : "text-muted"}`}>{b.badge}</span>
+              </span>
+              <span className={`text-[11px] leading-tight ${b.on ? "" : "text-muted"}`}>{b.label}</span>
+            </motion.li>
+          ))}
+        </ul>
+      </Card>
+    </Stagger>
   );
 }

@@ -15,7 +15,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icon-maskable.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Catat berat", url: "/health" },
+      { name: "Catat berat", url: "/progress?log=1" },
       { name: "Catat makanan", url: "/nutrition" },
       { name: "Mulai lari", url: "/running/live" },
     ],

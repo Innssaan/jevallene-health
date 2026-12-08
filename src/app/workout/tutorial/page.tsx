@@ -38,7 +38,7 @@ export default function Tutorial() {
         <Link href="/workout" className="text-accent-ink hover:underline">Workout</Link> / Exercise Library / Bench Press
       </p>
       <Stagger className="grid gap-3 lg:grid-cols-[1.35fr_1fr]">
-        <Card hover={false} className="flex flex-col overflow-hidden !p-0">
+        <Card className="flex flex-col overflow-hidden !p-0">
           <div className="relative h-[460px] lg:h-[560px]">
             <BenchPress3D
               playing={playing}
@@ -81,7 +81,7 @@ export default function Tutorial() {
           </div>
         </Card>
 
-        <Card hover={false} className="flex flex-col gap-4">
+        <Card className="flex flex-col gap-4">
           <div>
             <h1 className="display text-[32px]">Bench Press</h1>
             <div className="mt-2 flex flex-wrap gap-1.5">

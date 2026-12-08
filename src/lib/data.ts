@@ -1,4 +1,4 @@
-// Sample data. shortcut: static seed, replace with Supabase tables (foods, exercises, ...) when backend lands.
+// Reference catalogs (foods, exercises, recipes). User data lives in the store, never here.
 
 export type FoodCat = "Pokok" | "Lauk hewani" | "Lauk nabati" | "Sayur" | "Buah" | "Menu jadi" | "Snack" | "Minuman" | "Suplemen";
 export interface Food { id: string; name: string; portion: string; kcal: number; p: number; c: number; f: number; cat: FoodCat; tags?: string[] }
@@ -116,17 +116,6 @@ export const RECIPES = [
 export type Meal = "sarapan" | "siang" | "snack" | "malam";
 export interface FoodLog { uid: string; foodId: string; meal: Meal; time: string; date?: string }
 
-export const SEED_LOG: FoodLog[] = [
-  { uid: "l1", foodId: "oatmeal", meal: "sarapan", time: "07:02" },
-  { uid: "l2", foodId: "telur-rebus", meal: "sarapan", time: "07:02" },
-  { uid: "l3", foodId: "telur-rebus", meal: "sarapan", time: "07:02" },
-  { uid: "l4", foodId: "nasi-putih", meal: "siang", time: "12:31" },
-  { uid: "l5", foodId: "pepes-ikan", meal: "siang", time: "12:31" },
-  { uid: "l6", foodId: "sayur-asem", meal: "siang", time: "12:31" },
-  { uid: "l7", foodId: "yogurt", meal: "snack", time: "15:40" },
-  { uid: "l8", foodId: "almond", meal: "snack", time: "15:40" },
-  { uid: "l9", foodId: "whey", meal: "snack", time: "15:40" },
-];
 
 export const RECOMMENDED_DINNER = ["nasi-merah", "dada-ayam", "buncis"];
 export const SUBSTITUTE: Record<string, string> = { "dada-ayam": "tempe-bacem", "nasi-merah": "kentang", udang: "pepes-ikan", buncis: "pepaya" };
@@ -175,62 +164,4 @@ export const EXERCISES: Exercise[] = [
   { id: "mountain", name: "Mountain Climber", group: "Full Body", equip: "Tanpa alat", level: "Pemula", has3d: false, primary: "Core", secondary: ["Bahu"], scheme: "3×30 dtk", cues: ["Posisi plank tinggi", "Lutut ke dada bergantian", "Pinggul tetap rendah"] },
 ];
 
-export interface PlannedEx { exId: string; sets: number; reps: number; kg: number; prev: string }
-export const TODAY_SESSION: { name: string; time: string; items: PlannedEx[] } = {
-  name: "Upper A",
-  time: "17:30",
-  items: [
-    { exId: "bench", sets: 4, reps: 8, kg: 70, prev: "67,5 × 8" },
-    { exId: "row", sets: 4, reps: 8, kg: 60, prev: "57,5 × 8" },
-    { exId: "ohp", sets: 3, reps: 10, kg: 40, prev: "40 × 9" },
-    { exId: "pulldown", sets: 3, reps: 12, kg: 55, prev: "52,5 × 12" },
-    { exId: "lateral", sets: 3, reps: 15, kg: 8, prev: "8 × 13" },
-    { exId: "curl", sets: 3, reps: 12, kg: 12, prev: "12 × 10" },
-  ],
-};
-
-export const WORKOUT_HISTORY = [
-  { name: "Lower B", ago: 3, min: 58, volume: 6120, pr: "Squat 105 kg" },
-  { name: "Upper B", ago: 4, min: 64, volume: 5880 },
-  { name: "Lower A", ago: 6, min: 61, volume: 6300 },
-  { name: "Upper A", ago: 7, min: 63, volume: 5720 },
-];
-
-// Loop around Monas park, Jakarta (~5.2 km)
-export const ROUTE: [number, number][] = [
-  [-6.1702, 106.824], [-6.1702, 106.828], [-6.1702, 106.832], [-6.1712, 106.8333], [-6.1745, 106.8333],
-  [-6.1785, 106.8333], [-6.1825, 106.8333], [-6.1835, 106.832], [-6.1835, 106.828], [-6.1835, 106.824],
-  [-6.1825, 106.8226], [-6.1785, 106.8226], [-6.1745, 106.8226], [-6.1712, 106.8226], [-6.1702, 106.824],
-];
-
-export const RUN_HISTORY = [
-  { ago: 3, kind: "Tempo", km: 5.2, sec: 1716, elev: 42, src: "GPS", splits: [344, 334, 331, 322, 312, 73] },
-  { ago: 6, kind: "Long run", km: 8.2, sec: 2936, elev: 61, src: "GPS" },
-  { ago: 8, kind: "Treadmill", km: 5.0, sec: 1680, elev: 0, src: "Manual" },
-  { ago: 10, kind: "Easy", km: 6.1, sec: 2257, elev: 38, src: "GPS" },
-];
-
-export const WEIGHT_90D = [76.0, 75.6, 75.3, 75.1, 74.8, 74.6, 74.2, 74.0, 73.7, 73.5, 73.2, 72.9, 72.4];
-export const BODYFAT_90D = [21.5, 21.2, 21.0, 20.7, 20.5, 20.3, 20.0, 19.9, 19.8, 19.6, 19.3, 19.1, 18.9];
-export const PACE_8W = [366, 361, 357, 352, 350, 346, 345, 342]; // sec per km
-
-export type SchedKind = "W" | "R" | "M" | "V" | "X";
-export interface SchedEvent { id: string; day: number; k: SchedKind; time: string; title: string; status: "done" | "planned" | "conflict"; repeat: string }
 export const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
-// day = 0 (Monday) … 6 (Sunday) of the current week
-export const EVENTS: SchedEvent[] = [
-  { id: "r1", day: 0, k: "R", time: "06:00", title: "Easy run 5 km", status: "done", repeat: "Mingguan" },
-  { id: "v1", day: 0, k: "V", time: "20:00", title: "Mobility 15 menit", status: "done", repeat: "Harian" },
-  { id: "m1", day: 1, k: "M", time: "07:00", title: "Sarapan", status: "done", repeat: "Harian" },
-  { id: "m2", day: 1, k: "M", time: "12:30", title: "Makan siang", status: "done", repeat: "Harian" },
-  { id: "w2", day: 1, k: "W", time: "17:30", title: "Upper A", status: "planned", repeat: "Sen & Kam" },
-  { id: "m3", day: 1, k: "M", time: "19:30", title: "Makan malam", status: "planned", repeat: "Harian" },
-  { id: "r2", day: 2, k: "R", time: "06:00", title: "Easy run 5 km", status: "planned", repeat: "Mingguan" },
-  { id: "x1", day: 3, k: "X", time: "—", title: "Rest day", status: "planned", repeat: "Mingguan" },
-  { id: "v2", day: 3, k: "V", time: "20:00", title: "Stretching 20 menit", status: "planned", repeat: "Mingguan" },
-  { id: "w3", day: 4, k: "W", time: "17:30", title: "Lower A", status: "planned", repeat: "Mingguan" },
-  { id: "r3", day: 4, k: "R", time: "18:45", title: "Interval 6×400 m", status: "conflict", repeat: "Mingguan" },
-  { id: "w4", day: 5, k: "W", time: "08:00", title: "Upper B", status: "planned", repeat: "Mingguan" },
-  { id: "r4", day: 6, k: "R", time: "06:00", title: "Long run 8 km", status: "planned", repeat: "Mingguan" },
-];
-export const KIND_COLOR: Record<SchedKind, string> = { W: "var(--accent)", R: "#f5a524", M: "#9ca3af", V: "#6ba6ff", X: "#5a5a5a" };

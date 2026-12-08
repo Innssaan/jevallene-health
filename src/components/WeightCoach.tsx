@@ -90,7 +90,7 @@ export function WeightCoach() {
   const pos = (kg: number) => `${Math.min(100, Math.max(0, ((kg / h2 - 15) / 20) * 100))}%`;
 
   return (
-    <Card hover={false}>
+    <Card>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[15px] font-semibold">Panduan Berat Badan</h2>

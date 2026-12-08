@@ -4,56 +4,39 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { useStore } from "@/lib/store";
-import type { Key } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
+import { useStore, type Sync } from "@/lib/store";
+import { AuthScreen } from "./AuthScreen";
 import { CommandPalette } from "./CommandPalette";
 import { I } from "./icons";
+import { Onboarding } from "./Onboarding";
+import { EASE, IconBtn } from "./ui";
 
-const NAV: { href: string; key: Key; icon: keyof typeof I }[] = [
-  { href: "/", key: "dashboard", icon: "grid" },
-  { href: "/workout", key: "workout", icon: "logo" },
-  { href: "/running", key: "running", icon: "run" },
-  { href: "/nutrition", key: "nutrition", icon: "bowl" },
-  { href: "/health", key: "health", icon: "heart" },
-  { href: "/schedule", key: "schedule", icon: "calendar" },
-  { href: "/progress", key: "progress", icon: "chart" },
-];
-
-const MORE: { href: string; key: Key; icon: keyof typeof I; label?: string }[] = [
-  { href: "/health", key: "health", icon: "heart" },
-  { href: "/schedule", key: "schedule", icon: "calendar" },
-  { href: "/progress", key: "progress", icon: "chart" },
-  { href: "/settings", key: "settings", icon: "user" },
+export const NAV: { href: string; label: string; icon: keyof typeof I }[] = [
+  { href: "/", label: "Beranda", icon: "home" },
+  { href: "/workout", label: "Latihan", icon: "logo" },
+  { href: "/running", label: "Lari", icon: "run" },
+  { href: "/nutrition", label: "Makan", icon: "bowl" },
+  { href: "/progress", label: "Progres", icon: "chart" },
 ];
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
-const NOTIFS = [
-  { t: "17:30 · Upper A dimulai 30 menit lagi", s: "Workout" },
-  { t: "Minum air: kamu 1 gelas di belakang target", s: "Hidrasi" },
-  { t: "PR baru! Back Squat 105 kg", s: "Progres" },
-];
-
 export function Shell({ children }: { children: ReactNode }) {
-  const path = usePathname();
+  const auth = useAuth();
   const store = useStore();
-  const { t, settings, setSettings, toasts } = store;
-  const [notif, setNotif] = useState(false);
-  const [more, setMore] = useState(false);
-  const [cmdk, setCmdk] = useState(false);
-
+  const path = usePathname();
+  // the intro plays once per app open (full load); client navigation keeps Shell mounted
+  const [intro, setIntro] = useState(true);
   useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdk((v) => !v); }
-      else if (e.key === "/" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); setCmdk(true); }
-    };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
+    const t = setTimeout(() => setIntro(false), INTRO_MS);
+    return () => clearTimeout(t);
   }, []);
-  // service worker only in production: in dev it would cache HMR bundles; "Mode offline" in Settings turns it off
+
+  // service worker only in production: in dev it would cache HMR bundles
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
-    if (settings.offline)
+    if (store.settings.offline)
       navigator.serviceWorker
         .register("/sw.js")
         .then(() => navigator.serviceWorker.ready)
@@ -63,197 +46,218 @@ export function Shell({ children }: { children: ReactNode }) {
         })
         .catch(() => {});
     else navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
-  }, [settings.offline]);
-  const [scrolled, setScrolled] = useState(false);
-  const bare = path.startsWith("/running/live") || path.startsWith("/onboarding");
+  }, [store.settings.offline]);
 
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 8);
-    on();
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
-
-  if (bare) return <>{children}<Toasts toasts={toasts} /></>;
+  let screen: ReactNode;
+  if (intro || !auth.ready || (auth.user && !store.ready)) screen = <Splash key="splash" />;
+  else if (!auth.user) screen = <AuthScreen key="auth" />;
+  else if (!store.onboarded) screen = <Onboarding key="onb" />;
+  else if (path.startsWith("/running/live")) screen = <div key="bare">{children}</div>;
+  else screen = <AppChrome key="app">{children}</AppChrome>;
 
   return (
     <>
-      <Backdrop />
-      <header className={`sticky top-0 z-40 border-b transition-colors duration-300 ${scrolled ? "border-line bg-bg/75 backdrop-blur-xl" : "border-transparent"}`}>
-        <div className="mx-auto flex h-14 max-w-[1240px] items-center justify-between gap-3 px-4 sm:px-6">
-          <Link href="/" aria-label="Jevallene Gym" className="flex items-center gap-2">
-            <span className="grid size-7 place-items-center rounded-full border-[1.5px] border-accent text-accent">
-              <I.logo width={14} height={14} />
-            </span>
-            <span className="display text-[14px] leading-none">
-              Jevallene <span className="text-accent">Gym</span>
-            </span>
+      <AnimatePresence mode="wait">
+        <motion.div key={(screen as { key?: string }).key} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+          {screen}
+        </motion.div>
+      </AnimatePresence>
+      <Toasts />
+    </>
+  );
+}
+
+function AppChrome({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const { profile, sync, settings, setSettings } = useStore();
+  const [cmdk, setCmdk] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdk((v) => !v);
+      } else if (e.key === "/" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
+        setCmdk(true);
+      }
+    };
+    const sc = () => setScrolled(window.scrollY > 4);
+    sc();
+    window.addEventListener("keydown", on);
+    window.addEventListener("scroll", sc, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", on);
+      window.removeEventListener("scroll", sc);
+    };
+  }, []);
+
+  return (
+    <>
+      <header className={`sticky top-0 z-40 border-b transition-colors duration-300 ${scrolled ? "border-line bg-bg/80 backdrop-blur-xl" : "border-transparent bg-bg"}`}>
+        <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-4 sm:px-6">
+          <Link href="/" aria-label="Jevallene Gym, beranda" className="flex items-center gap-2">
+            <Logo />
+            <span className="display hidden text-[15px] sm:inline">Jevallene</span>
           </Link>
 
-          <nav aria-label="Navigasi utama" className="hidden items-center gap-0.5 xl:flex">
+          <nav aria-label="Navigasi utama" className="ml-4 hidden items-center gap-0.5 md:flex">
             {NAV.map((n) => {
               const on = isActive(path, n.href);
               return (
-                <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative px-3 py-2 text-[13px] font-medium transition-colors ${on ? "text-fg" : "text-muted hover:text-fg"}`}>
-                  {t(n.key)}
-                  {on && <motion.span layoutId="nav-line" className="absolute inset-x-3 -bottom-[9px] h-[2px] rounded-full bg-accent" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${on ? "text-fg" : "text-muted hover:text-fg"}`}>
+                  {on && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-lg bg-surface-2" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                  <span className="relative">{n.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-0.5">
-            <button onClick={() => setCmdk(true)} aria-label={`${t("search")} (Ctrl+K)`} className="hidden h-8 items-center gap-2 rounded-md border border-line px-2.5 text-[12px] text-muted transition-colors hover:text-fg md:flex">
-              <I.search width={14} height={14} /> Cari… <kbd className="rounded bg-surface-2 px-1 text-[10px]">Ctrl K</kbd>
+          <div className="ml-auto flex items-center gap-0.5">
+            <button onClick={() => setCmdk(true)} aria-label="Cari (Ctrl+K)" className="hidden h-9 items-center gap-2 rounded-xl bg-surface-2 px-3 text-[12px] text-muted transition-colors hover:text-fg lg:flex">
+              <I.search width={14} height={14} /> Cari latihan, makanan…
+              <kbd className="rounded bg-bg px-1 text-[10px]">Ctrl K</kbd>
             </button>
-            <span className="md:hidden">
-              <IconBtn label={t("search")} onClick={() => setCmdk(true)}>
-                <I.search width={18} height={18} />
-              </IconBtn>
-            </span>
-            <div className="relative">
-              <IconBtn label={`${t("notifications")}, ${NOTIFS.length}`} onClick={() => setNotif((v) => !v)}>
-                <I.bell width={18} height={18} />
-                <span className="absolute right-2 top-2 size-1.5 rounded-full bg-accent" />
-              </IconBtn>
-              <AnimatePresence>
-                {notif && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.16 }}
-                    className="absolute right-0 top-11 w-72 rounded-xl border border-line bg-surface p-1.5 shadow-xl"
-                  >
-                    {NOTIFS.map((n, i) => (
-                      <motion.div key={i} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }} className="rounded-lg px-3 py-2 hover:bg-fg/5">
-                        <div className="text-[11px] font-medium text-accent-ink">{n.s}</div>
-                        <div className="text-sm">{n.t}</div>
-                      </motion.div>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-            <button
-              onClick={() => setSettings({ lang: settings.lang === "id" ? "en" : "id" })}
-              aria-label="Bahasa / Language"
-              className="hidden h-8 rounded-md px-2 text-[12px] font-semibold hover:bg-fg/5 sm:block"
-            >
-              <span className={settings.lang === "id" ? "text-fg" : "text-muted"}>ID</span>
-              <span className="text-muted"> · </span>
-              <span className={settings.lang === "en" ? "text-fg" : "text-muted"}>EN</span>
-            </button>
-            <IconBtn label={t("theme")} onClick={() => setSettings({ theme: settings.theme === "dark" ? "light" : "dark" })}>
+            <IconBtn label="Cari" onClick={() => setCmdk(true)} className="lg:hidden">
+              <I.search width={18} height={18} />
+            </IconBtn>
+            <SyncDot sync={sync} />
+            <IconBtn label={settings.theme === "dark" ? "Tema terang" : "Tema gelap"} onClick={() => setSettings({ theme: settings.theme === "dark" ? "light" : "dark" })}>
               <AnimatePresence mode="wait" initial={false}>
-                <motion.span key={settings.theme} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.2 }}>
-                  {settings.theme === "dark" ? <I.moon width={18} height={18} /> : <I.sun width={18} height={18} />}
+                <motion.span key={settings.theme} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.18 }}>
+                  {settings.theme === "dark" ? <I.moon width={17} height={17} /> : <I.sun width={17} height={17} />}
                 </motion.span>
               </AnimatePresence>
             </IconBtn>
-            <Link href="/settings" aria-label={t("profileSettings")} className="ml-1 grid size-8 place-items-center rounded-full bg-accent text-[11px] font-bold text-white">
-              {store.profile.name.slice(0, 2).toUpperCase()}
+            <Link href="/settings" aria-label="Profil dan pengaturan" className={`ml-1 grid size-8 place-items-center rounded-full text-[11px] font-bold text-white transition-shadow ${path.startsWith("/settings") ? "bg-accent ring-2 ring-accent/40 ring-offset-2 ring-offset-bg" : "bg-accent"}`}>
+              {initials(profile.name)}
             </Link>
           </div>
         </div>
       </header>
 
       {/* keyed entrance only: App Router swaps children immediately, so an exit animation would show the new page */}
-        <motion.main
-          key={path}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mx-auto w-full max-w-[1240px] px-4 pb-24 pt-5 sm:px-6 xl:pb-12"
-        >
-          {children}
-        </motion.main>
+      <motion.main key={path} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="mx-auto w-full max-w-[1120px] px-4 pb-24 pt-4 sm:px-6 md:pb-12">
+        {children}
+      </motion.main>
 
-      <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl xl:hidden">
-        <div className="grid h-14 grid-cols-5">
-          {NAV.slice(0, 4).map((n) => {
+      <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+        <div className="grid h-16 grid-cols-5">
+          {NAV.map((n) => {
             const on = isActive(path, n.href);
             const Icon = I[n.icon];
             return (
-              <Link key={n.key} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${on ? "text-accent-ink" : "text-muted"}`}>
-                {on && <motion.span layoutId="bottom-bar" className="absolute top-0 h-[2px] w-8 rounded-full bg-accent" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-                <Icon width={19} height={19} />
-                <span className="relative">{t(n.key)}</span>
+              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors ${on ? "text-fg" : "text-muted"}`}>
+                {on && <motion.span layoutId="tab-pill" className="absolute top-2 h-8 w-14 rounded-full bg-accent/15" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+                <Icon width={20} height={20} className={`relative ${on ? "text-accent-ink" : ""}`} />
+                <span className="relative">{n.label}</span>
               </Link>
             );
           })}
-          <button onClick={() => setMore(true)} aria-expanded={more} className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${MORE.some((m) => isActive(path, m.href)) ? "text-accent-ink" : "text-muted"}`}>
-            {MORE.some((m) => isActive(path, m.href)) && <motion.span layoutId="bottom-bar" className="absolute top-0 h-[2px] w-8 rounded-full bg-accent" />}
-            <I.grid width={19} height={19} />
-            <span className="relative">{t("more")}</span>
-          </button>
         </div>
       </nav>
-      <AnimatePresence>
-        {more && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm xl:hidden" />
-            <motion.div role="dialog" aria-modal="true" aria-label={t("more")} initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 400, damping: 38 }}
-              className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-line bg-surface p-4 pb-[calc(16px+env(safe-area-inset-bottom))] xl:hidden">
-              <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-line" />
-              <div className="grid grid-cols-2 gap-2">
-                {MORE.map((m, i) => {
-                  const Icon = I[m.icon];
-                  return (
-                    <motion.div key={m.href} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.04 }}>
-                      <Link href={m.href} onClick={() => setMore(false)} className={`flex h-16 items-center gap-3 rounded-xl px-3.5 text-sm font-medium ${isActive(path, m.href) ? "bg-accent text-white" : "bg-surface-2"}`}>
-                        <Icon />
-                        {m.label ?? t(m.key)}
-                      </Link>
-                    </motion.div>
-                  );
-                })}
-              </div>
-              <button onClick={() => setSettings({ lang: settings.lang === "id" ? "en" : "id" })} className="mt-2 h-11 w-full rounded-xl border border-line text-[13px] font-medium">
-                Bahasa: {settings.lang === "id" ? "Indonesia → English" : "English → Indonesia"}
-              </button>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
       <CommandPalette open={cmdk} onClose={() => setCmdk(false)} />
-      <Toasts toasts={toasts} />
     </>
   );
 }
 
-function IconBtn({ children, label, onClick }: { children: ReactNode; label: string; onClick?: () => void }) {
+export const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("") || "?";
+
+export function Logo({ size = 28 }: { size?: number }) {
   return (
-    <motion.button whileTap={{ scale: 0.9 }} onClick={onClick} aria-label={label} className="relative grid size-8 place-items-center rounded-md text-muted transition-colors hover:bg-fg/5 hover:text-fg">
-      {children}
-    </motion.button>
+    <span className="grid place-items-center rounded-[9px] bg-accent text-white" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 24 24" width={size * 0.6} height={size * 0.6} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden>
+        <path d="M14 5v9.5a4.5 4.5 0 0 1-8.4 2.2" />
+        <path d="M18 5v6" opacity=".6" />
+      </svg>
+    </span>
   );
 }
 
-function Toasts({ toasts }: { toasts: { id: number; text: string }[] }) {
+function SyncDot({ sync }: { sync: Sync }) {
+  const m: Record<Sync, [string, string]> = {
+    local: ["bg-muted", "Tersimpan di perangkat ini"],
+    saving: ["bg-warn animate-pulse", "Menyimpan ke cloud…"],
+    saved: ["bg-good", "Tersinkron ke cloud"],
+    offline: ["bg-warn", "Offline: disimpan di perangkat, sinkron saat online"],
+    error: ["bg-accent", "Gagal sinkron, akan dicoba lagi"],
+  };
+  const [c, l] = m[sync];
   return (
-    <div aria-live="polite" className="pointer-events-none fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2 xl:bottom-8">
+    <span className="group relative grid size-9 place-items-center" role="status" aria-label={l}>
+      <I.cloud width={17} height={17} className="text-muted" />
+      <span className={`absolute right-2 top-2 size-1.5 rounded-full ${c}`} />
+      <span className="pointer-events-none absolute right-0 top-10 z-50 hidden w-max max-w-56 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] shadow-lg group-hover:block">{l}</span>
+    </span>
+  );
+}
+
+const INTRO_MS = 2200;
+const WORD = "Jevallene";
+
+/** Opening screen: logo in the middle with a heartbeat running through it, brand line pinned to the bottom. */
+function Splash() {
+  return (
+    <div className="relative flex min-h-dvh flex-col items-center overflow-hidden" role="status" aria-label="Jevallene by Innssaan, memuat">
+      <motion.div aria-hidden className="absolute left-1/2 top-1/2 size-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/15 blur-3xl" initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 1.4, ease: EASE }} />
+
+      <div className="relative grid w-full flex-1 place-items-center">
+        {/* heartbeat across the whole width, passing behind the logo */}
+        <svg viewBox="0 0 400 60" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-14 w-full -translate-y-1/2" aria-hidden>
+          <motion.path d="M0 30 H70 L80 30 L88 6 L100 54 L110 16 L118 40 L124 30 H400" fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: [0, 0.9, 0.9] }} transition={{ delay: 0.2, duration: 1.3, ease: EASE }} />
+        </svg>
+        <div className="relative grid place-items-center">
+          {[0, 0.55].map((d) => (
+            <motion.span key={d} aria-hidden className="absolute size-24 rounded-[26px] border-2 border-accent" initial={{ opacity: 0 }} animate={{ scale: [1, 2], opacity: [0.55, 0] }} transition={{ delay: 0.6 + d, duration: 1.5, repeat: Infinity, repeatDelay: 0.2, ease: "easeOut" }} />
+          ))}
+          <motion.div className="rounded-[26px] bg-bg p-2" initial={{ scale: 0, rotate: -120 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 240, damping: 15 }}>
+            <motion.div animate={{ scale: [1, 1.06, 1] }} transition={{ delay: 1.1, duration: 0.9, repeat: Infinity, repeatDelay: 0.3 }}>
+              <Logo size={96} />
+            </motion.div>
+          </motion.div>
+        </div>
+      </div>
+
+      <div className="relative flex flex-col items-center gap-3 pb-[calc(40px+env(safe-area-inset-bottom))]">
+        <div className="h-0.5 w-32 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+          <motion.div className="h-full origin-left bg-accent" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: INTRO_MS / 1000, ease: "easeInOut" }} />
+        </div>
+        <p className="flex items-baseline gap-2">
+          <span className="display flex text-[22px] leading-none">
+            {WORD.split("").map((c, i) => (
+              <motion.span key={i} initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 + i * 0.045, type: "spring", stiffness: 380, damping: 22 }}>
+                {c}
+              </motion.span>
+            ))}
+          </span>
+          <motion.span initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 1.05, duration: 0.5, ease: EASE }} className="text-[14px] text-fg/70">
+            by <span className="font-semibold text-accent-ink">Innssaan</span>
+          </motion.span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Toasts() {
+  const { toasts } = useStore();
+  return (
+    <div aria-live="polite" className="pointer-events-none fixed bottom-20 left-1/2 z-[70] flex w-max max-w-[92vw] -translate-x-1/2 flex-col items-center gap-2 md:bottom-6">
       <AnimatePresence>
         {toasts.map((x) => (
-          <motion.div
-            key={x.id}
-            initial={{ opacity: 0, y: 20, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 500, damping: 30 }}
-            className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-[13px] font-medium shadow-xl"
-          >
-            <span className="grid size-5 place-items-center rounded-full bg-accent text-white">
-              <I.check width={12} height={12} />
-            </span>
+          <motion.div key={x.id} layout initial={{ opacity: 0, y: 16, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }} transition={{ type: "spring", stiffness: 500, damping: 32 }} className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[13px] font-medium shadow-xl">
+            <span className={`grid size-5 shrink-0 place-items-center rounded-full text-white ${x.tone === "warn" ? "bg-warn" : "bg-accent"}`}>{x.tone === "warn" ? "!" : <I.check width={11} height={11} />}</span>
             {x.text}
           </motion.div>
         ))}
       </AnimatePresence>
     </div>
   );
-}
-
-function Backdrop() {
-  return <div aria-hidden className="pointer-events-none fixed -top-48 left-1/2 -z-10 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-accent/[0.07] blur-[120px]" />;
 }

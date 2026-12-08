@@ -2,7 +2,9 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { fmtDate, isoDay, parseDay } from "@/lib/dates";
-import { PHOTO_KEY, useStore } from "@/lib/store";
+import { useAuth } from "@/lib/auth";
+import { photoKey, useStore } from "@/lib/store";
+import { CameraArt } from "./Art";
 import { I } from "./icons";
 import { Card, CardHead, Segmented } from "./ui";
 
@@ -18,19 +20,19 @@ const subscribe = (cb: () => void) => {
     window.removeEventListener("storage", cb);
   };
 };
-const raw = () => localStorage.getItem(PHOTO_KEY) ?? "[]";
 
 /** Photos live under their own key so the main state stays small; snapshot is the raw string so it is referentially stable. */
 export function usePhotos(): Photo[] {
-  const s = useSyncExternalStore(subscribe, raw, () => "[]");
+  const key = photoKey(useAuth().user?.id ?? "");
+  const s = useSyncExternalStore(subscribe, () => localStorage.getItem(key) ?? "[]", () => "[]");
   try {
     return JSON.parse(s) as Photo[];
   } catch {
     return [];
   }
 }
-function save(list: Photo[]) {
-  localStorage.setItem(PHOTO_KEY, JSON.stringify(list)); // throws QuotaExceededError when full
+function save(key: string, list: Photo[]) {
+  localStorage.setItem(key, JSON.stringify(list)); // throws QuotaExceededError when full
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -48,6 +50,7 @@ async function shrink(file: File): Promise<string> {
 
 export function ProgressPhotos() {
   const { toast } = useStore();
+  const key = photoKey(useAuth().user?.id ?? "");
   const photos = usePhotos();
   const [pose, setPose] = useState<Photo["pose"]>("depan");
   const [busy, setBusy] = useState(false);
@@ -63,8 +66,8 @@ export function ProgressPhotos() {
     setBusy(true);
     try {
       const src = await shrink(file);
-      const next = [...photos, { id: `${Date.now()}`, date: isoDay(new Date()), pose, src }].slice(-MAX);
-      save(next);
+      const next = [...photos, { id: crypto.randomUUID(), date: isoDay(new Date()), pose, src }].slice(-MAX);
+      save(key, next);
       setPick({});
       toast(photos.length >= MAX ? `Foto disimpan (maks ${MAX}, foto terlama dihapus)` : "Foto progres disimpan");
     } catch (e) {
@@ -74,14 +77,14 @@ export function ProgressPhotos() {
     }
   };
   const remove = (id: string) => {
-    save(photos.filter((p) => p.id !== id));
+    save(key, photos.filter((p) => p.id !== id));
     setPick({});
     toast("Foto dihapus");
   };
   const label = (p: Photo) => fmtDate(parseDay(p.date), { day: "numeric", month: "short", year: "2-digit" });
 
   return (
-    <Card hover={false} className="lg:col-span-3">
+    <Card>
       <CardHead title="Foto progres" action={<Segmented id="pose" label="Pose" value={pose} onChange={(v) => { setPose(v); setPick({}); }} options={[{ value: "depan", label: "Depan" }, { value: "samping", label: "Samping" }]} />} />
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
@@ -98,9 +101,9 @@ export function ProgressPhotos() {
           <input id="split" type="range" min={0} max={100} value={split} onChange={(e) => setSplit(Number(e.target.value))} className="absolute inset-0 size-full cursor-ew-resize opacity-0" />
         </div>
       ) : (
-        <p className="grid aspect-[3/4] w-full place-items-center rounded-lg bg-surface-2 px-4 text-center text-[13px] text-muted">
-          {list.length ? "Tambah satu foto lagi di lain hari untuk membandingkan sebelum dan sesudah." : "Belum ada foto. Ambil foto dengan cahaya, jarak, dan pose yang sama tiap 2–4 minggu."}
-        </p>
+        <div className="grid aspect-[3/4] w-full place-items-center gap-2 rounded-xl bg-surface-2 px-4 text-center text-[13px] text-muted">
+          <div><div className="mx-auto h-24 w-32"><CameraArt /></div><p className="mt-2">{list.length ? "Tambah satu foto lagi di lain hari untuk membandingkan." : "Belum ada foto progres."}</p></div>
+        </div>
       )}
 
       <div className="flex min-w-0 flex-col gap-3">
@@ -133,12 +136,7 @@ export function ProgressPhotos() {
         <I.plus width={16} height={16} /> {busy ? "Memproses…" : `Tambah foto ${pose}`}
         <input type="file" accept="image/*" capture="environment" disabled={busy} className="sr-only" onChange={(e) => { add(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
-      <ul className="flex flex-col gap-1 text-[13px] text-muted">
-        <li>• Foto tiap 2–4 minggu, kapan saja yang paling mudah.</li>
-        <li>• Cahaya, jarak kamera, dan pose sama setiap kali.</li>
-        <li>• Ketuk foto untuk memilih pembanding sebelum/sesudah, geser gambar untuk membandingkan.</li>
-      </ul>
-      <p className="text-[11px] text-muted">Foto diperkecil dan disimpan hanya di perangkat ini. Ikut terbawa saat ekspor backup.</p>
+      <p className="text-[12px] text-muted">Tiap 2–4 minggu, cahaya &amp; pose sama. Ketuk foto untuk memilih pembanding. Tersimpan di perangkat ini saja.</p>
       </div>
       </div>
     </Card>

@@ -19,7 +19,7 @@ const MEAL_LABEL: Record<Meal, string> = { sarapan: "sarapan", siang: "makan sia
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
-  const { t, settings, setSettings, addWater, logFood, toast, profile } = useStore();
+  const { settings, setSettings, addWater, logFood, toast, profile } = useStore();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -28,25 +28,23 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const go = (href: string) => () => router.push(href);
   const items = useMemo<Item[]>(() => {
     const pages: Item[] = [
-      { id: "p-dash", group: "Halaman", label: t("dashboard"), icon: "grid", run: go("/") },
-      { id: "p-workout", group: "Halaman", label: t("workout"), icon: "logo", run: go("/workout") },
+      { id: "p-dash", group: "Halaman", label: "Beranda", icon: "home", run: go("/") },
+      { id: "p-workout", group: "Halaman", label: "Latihan", icon: "logo", run: go("/workout") },
+      { id: "p-run", group: "Halaman", label: "Lari", icon: "run", run: go("/running") },
+      { id: "p-nut", group: "Halaman", label: "Makan", icon: "bowl", run: go("/nutrition") },
+      { id: "p-prog", group: "Halaman", label: "Progres & berat badan", icon: "chart", run: go("/progress") },
+      { id: "p-set", group: "Halaman", label: "Profil & pengaturan", icon: "user", run: go("/settings") },
       { id: "p-tut", group: "Halaman", label: "Tutorial 3D Bench Press", icon: "rotate", run: go("/workout/tutorial") },
-      { id: "p-run", group: "Halaman", label: t("running"), icon: "run", run: go("/running") },
-      { id: "p-nut", group: "Halaman", label: t("nutrition"), icon: "bowl", run: go("/nutrition") },
-      { id: "p-health", group: "Halaman", label: t("health"), icon: "heart", run: go("/health") },
-      { id: "p-sched", group: "Halaman", label: t("schedule"), icon: "calendar", run: go("/schedule") },
-      { id: "p-prog", group: "Halaman", label: t("progress"), icon: "chart", run: go("/progress") },
-      { id: "p-set", group: "Halaman", label: t("settings"), icon: "user", run: go("/settings") },
     ];
     const actions: Item[] = [
-      { id: "a-run", group: "Aksi", label: "Mulai lari sekarang", hint: "GPS live", icon: "play", run: go("/running/live") },
+      { id: "a-workout", group: "Aksi", label: "Mulai latihan hari ini", icon: "play", run: go("/workout?start=1") },
+      { id: "a-run", group: "Aksi", label: "Mulai lari (GPS)", icon: "run", run: go("/running/live") },
       { id: "a-water", group: "Aksi", label: "Tambah air 250 ml", icon: "drop", run: () => { addWater(250); toast("+250 ml air"); } },
-      { id: "a-weight", group: "Aksi", label: "Catat berat badan", icon: "heart", run: go("/health") },
+      { id: "a-weight", group: "Aksi", label: "Catat berat badan", icon: "scale", run: go("/progress?log=1") },
       { id: "a-theme", group: "Aksi", label: settings.theme === "dark" ? "Pakai tema terang" : "Pakai tema gelap", icon: settings.theme === "dark" ? "sun" : "moon", run: () => setSettings({ theme: settings.theme === "dark" ? "light" : "dark" }) },
-      { id: "a-lang", group: "Aksi", label: settings.lang === "id" ? "Switch to English" : "Ganti ke Bahasa Indonesia", icon: "user", run: () => setSettings({ lang: settings.lang === "id" ? "en" : "id" }) },
     ];
     const ex: Item[] = EXERCISES.map((e) => ({
-      id: `e-${e.id}`, group: "Latihan", label: e.name, hint: `${e.group} · ${e.equip} · ${e.scheme}`, icon: "logo", run: go(`/workout#ex-${e.id}`),
+      id: `e-${e.id}`, group: "Latihan", label: e.name, hint: `${e.group} · ${e.equip} · ${e.scheme}`, icon: "logo", run: go(`/workout?ex=${e.id}`),
     }));
     const food: Item[] = FOODS.map((f) => {
       const al = foodFlags(f.tags, profile).allergy;
@@ -62,7 +60,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     });
     return [...pages, ...actions, ...ex, ...food];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- go/router are stable
-  }, [t, settings.theme, settings.lang, profile.allergies]);
+  }, [settings.theme, profile.allergies]);
 
   const results = useMemo(() => {
     const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
