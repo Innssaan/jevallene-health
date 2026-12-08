@@ -3,6 +3,7 @@
 import { motion } from "motion/react";
 import { useState } from "react";
 import { GlowArt } from "@/components/Art";
+import { CareSchedule } from "@/components/CareSchedule";
 import { GlowSheet } from "@/components/GlowSetup";
 import { I } from "@/components/icons";
 import { ProgressPhotos } from "@/components/ProgressPhotos";
@@ -113,6 +114,8 @@ export default function Skin() {
               ))}
             </ul>
           </Card>
+
+          <CareSchedule />
 
           <div className="lg:col-span-2">
             <ProgressPhotos face />

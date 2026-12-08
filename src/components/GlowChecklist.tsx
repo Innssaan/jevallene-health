@@ -2,13 +2,17 @@
 
 import { motion } from "motion/react";
 import Link from "next/link";
+import { isoDay, useToday } from "@/lib/dates";
 import { useStore } from "@/lib/store";
+import { careStatus } from "./CareSchedule";
 import { I } from "./icons";
 import { Card, CardHead } from "./ui";
 
 /** Today's glow-up list: skincare and outfit are ticked by hand, workout and water fill in from their logs. */
 export function GlowChecklist({ trained, rest, waterOk }: { trained: boolean; rest: boolean; waterOk: boolean }) {
-  const { glowToday, toggleGlow, glow } = useStore();
+  const { glowToday, toggleGlow, glow, care } = useStore();
+  const now = useToday();
+  const due = now ? care.filter((c) => careStatus(c, isoDay(now)).due) : [];
   const items: { k: string; l: string; done: boolean; href?: string; auto?: string }[] = [
     { k: "am", l: "Skincare pagi", done: glowToday.includes("am") },
     { k: "gerak", l: rest ? "Istirahat aktif" : "Latihan", done: trained || rest, href: "/workout", auto: rest ? "hari pemulihan" : "otomatis dari log" },
@@ -51,6 +55,15 @@ export function GlowChecklist({ trained, rest, waterOk }: { trained: boolean; re
           );
         })}
       </ul>
+      {due.length > 0 && (
+        <Link href="/skin#rutin" className="mt-3 flex items-center gap-2 rounded-xl bg-warn/10 px-3 py-2 text-[12px] ring-1 ring-warn/30 hover:bg-warn/15">
+          <I.calendar width={15} height={15} className="shrink-0 text-warn" />
+          <span className="min-w-0 flex-1 truncate">
+            <b>Waktunya:</b> {due.map((c) => c.name.toLowerCase()).join(", ")}
+          </span>
+          <I.arrowRight width={14} height={14} className="shrink-0 text-muted" />
+        </Link>
+      )}
     </Card>
   );
 }

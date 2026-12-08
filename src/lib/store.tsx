@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from "./auth";
 import type { Profile } from "./calc";
 import type { FoodLog, Meal } from "./data";
-import { GLOW0, type Glow, type Item, type Perfume, type Product } from "./glow";
+import { GLOW0, type CareItem, type Glow, type Item, type Perfume, type Product } from "./glow";
 import { isoDay, useToday } from "./dates";
 import type { ActiveWorkout, DayType, Place, WorkoutLog } from "./program";
 import { TABLE, supabase } from "./supabase";
@@ -38,6 +38,7 @@ export interface State {
   perfumes: Perfume[];
   wardrobe: Item[]; // photos live under wardrobeKey, by item id
   ootd: Record<string, string[]>; // weekday "0".."6" (Mon..Sun) -> item ids
+  care: CareItem[]; // recurring: replace toothbrush, haircut, face mask…
   onboarded: boolean;
   updatedAt: number;
 }
@@ -61,6 +62,7 @@ export const EMPTY: State = {
   perfumes: [],
   wardrobe: [],
   ootd: {},
+  care: [],
   onboarded: false,
   updatedAt: 0,
 };
@@ -84,6 +86,7 @@ export function migrate(saved: Partial<State>): State {
     products: Array.isArray(saved.products) ? saved.products : [],
     perfumes: Array.isArray(saved.perfumes) ? saved.perfumes : [],
     wardrobe: Array.isArray(saved.wardrobe) ? saved.wardrobe : [],
+    care: Array.isArray(saved.care) ? saved.care : [],
     weightLog: (saved.weightLog ?? []).filter((w) => w && typeof w.kg === "number" && ISO.test(w.date ?? "")),
     foodLog: (saved.foodLog ?? []).filter((f) => f && ISO.test(f.date ?? "")),
     plan: Array.isArray(saved.plan) && saved.plan.length === 7 ? saved.plan : EMPTY.plan,
@@ -97,7 +100,7 @@ export function checkBackup(raw: unknown): { state: Partial<State>; photos: unkn
   const state = (r.app === "jevallene-gym" ? r.state : raw) as Partial<State> | undefined;
   const p = state?.profile as Partial<Profile> | undefined;
   if (!state || !p || typeof p.weightKg !== "number" || typeof p.heightCm !== "number" || p.weightKg < 30 || p.weightKg > 300) return "Profil tidak ditemukan atau tidak valid";
-  for (const k of ["weightLog", "foodLog", "workouts", "runs", "body", "products", "perfumes", "wardrobe"] as const)
+  for (const k of ["weightLog", "foodLog", "workouts", "runs", "body", "products", "perfumes", "wardrobe", "care"] as const)
     if (state[k] !== undefined && !Array.isArray(state[k])) return `Bagian "${k}" rusak`;
   if (state.weightLog?.some((w) => typeof w?.kg !== "number")) return "Riwayat berat rusak";
   const photos = Array.isArray(r.photos) ? r.photos.filter((x) => typeof x?.src === "string" && x.src.startsWith("data:image/") && typeof x?.date === "string") : [];

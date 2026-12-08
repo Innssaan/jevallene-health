@@ -204,3 +204,27 @@ export function guessCat(name: string): Cat {
   if (/celana|jeans|chino|shorts|cargo|jogger/.test(n)) return "bawahan";
   return "atasan";
 }
+
+/* ---------- recurring care (replace, cut, mask) ---------- */
+
+export interface CareItem { id: string; name: string; every: number /* days */; last?: string /* ISO day last done */ }
+
+export const CARE_PRESETS: { name: string; every: number; tip: string }[] = [
+  { name: "Ganti sikat gigi", every: 90, tip: "Tiap 3 bulan, atau lebih cepat kalau bulunya mekar / habis sakit" },
+  { name: "Potong rambut", every: 28, tip: "Rambut pendek 3–4 minggu, panjang 6–8 minggu" },
+  { name: "Maskeran", every: 7, tip: "Clay mask untuk berminyak, hydrating mask untuk kering, 1–2×/minggu" },
+  { name: "Ganti sabun mandi / spons", every: 30, tip: "Spons dan loofah jadi sarang bakteri setelah ±1 bulan" },
+  { name: "Ganti sarung bantal", every: 7, tip: "Minyak dan bakteri di sarung bantal memicu jerawat" },
+  { name: "Cuci handuk", every: 4, tip: "Tiap 3–4 kali pakai, jemur sampai benar-benar kering" },
+  { name: "Ganti pisau cukur", every: 21, tip: "Mata tumpul bikin iritasi dan rambut tumbuh ke dalam" },
+  { name: "Cuci kuas / spons makeup", every: 7, tip: "Seminggu sekali dengan sabun lembut" },
+  { name: "Potong kuku", every: 10, tip: "Kuku tangan ±10 hari, kaki ±3 minggu" },
+];
+
+const dayNum = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5;
+
+/** Days until the item is due (negative = overdue); null when it was never done. */
+export function dueIn(c: CareItem, today: string): number | null {
+  if (!c.last) return null;
+  return dayNum(c.last) + c.every - dayNum(today);
+}
