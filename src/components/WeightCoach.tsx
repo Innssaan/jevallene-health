@@ -5,9 +5,9 @@ import { RATE_OPTIONS, bmiLabel, fmt, weightPlan, withGoal, type Goal } from "@/
 import { addDays, fmtDate, isoDay, parseDay, useToday } from "@/lib/dates";
 import { FOODS } from "@/lib/data";
 import { foodFlags } from "@/lib/nutrition";
+import { TargetPicker } from "./TargetPicker";
 import { useStore } from "@/lib/store";
 import { adaptive, weightSeries, type AdaptStatus } from "@/lib/progress";
-import { I } from "./icons";
 import { Card, LineChart, Pill, Segmented } from "./ui";
 
 const LIMIT_IDS = ["teh-manis", "kopi-susu", "pisang-goreng", "bakwan", "mie-instan", "nasi-padang", "ayam-geprek"];
@@ -128,18 +128,11 @@ export function WeightCoach() {
         <div className="flex flex-col gap-3">
           {goal !== "maintain" && (
             <div>
-              <div className="mb-1.5 text-[13px] text-muted">Target berat</div>
-              <div className="flex items-center gap-2">
-                <button onClick={() => setTarget(profile.targetKg - 0.5)} aria-label="Kurangi target 0,5 kg" className="grid size-10 place-items-center rounded-lg border border-line"><I.minus width={16} height={16} /></button>
-                <div className="num min-w-24 text-center text-2xl">{fmt(profile.targetKg, 1)} <span className="text-sm text-muted">kg</span></div>
-                <button onClick={() => setTarget(profile.targetKg + 0.5)} aria-label="Tambah target 0,5 kg" className="grid size-10 place-items-center rounded-lg border border-line"><I.plus width={16} height={16} /></button>
-                <span className={`ml-1 text-[13px] font-semibold ${plan.diff < 0 ? "text-good" : "text-accent-ink"}`}>{plan.diff > 0 ? "+" : ""}{fmt(plan.diff, 1)} kg</span>
+              <div className="mb-1.5 flex items-baseline justify-between text-[13px] text-muted">
+                Target berat
+                <span className={`font-semibold ${plan.diff < 0 ? "text-good" : "text-accent-ink"}`}>{plan.diff > 0 ? "+" : ""}{fmt(plan.diff, 1)} kg</span>
               </div>
-              {plan.suggested !== profile.weightKg && Math.abs(plan.suggested - profile.targetKg) > 0.4 && (
-                <button onClick={() => setTarget(plan.suggested)} className="mt-2 text-[12px] text-accent-ink underline-offset-2 hover:underline">
-                  Saran untuk kamu: {fmt(plan.suggested, 1)} kg {plan.bmi >= 25 ? "(tahap pertama, −10%)" : "(masuk rentang sehat)"}
-                </button>
-              )}
+              <TargetPicker p={profile} goal={goal} value={profile.targetKg} onChange={setTarget} />
             </div>
           )}
 

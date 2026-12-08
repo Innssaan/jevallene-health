@@ -85,14 +85,33 @@ export function BowlArt() {
   );
 }
 
+/** Bathroom scale: dial needle swings up and settles, then breathes a little, like a real reading. */
 export function ScaleArt() {
+  const pivot = { transformBox: "view-box" as const, transformOrigin: "80px 60px" };
   return (
     <svg viewBox="0 0 160 120" className="size-full text-muted" aria-hidden>
-      <motion.rect x="34" y="22" width="92" height="84" rx="18" {...S} {...draw(0)} />
-      <motion.path d="M52 58 A28 28 0 0 1 108 58" {...S} strokeWidth={2} {...draw(0.3, 0.8)} />
-      <motion.path d="M80 58 L80 36" {...A} strokeWidth={3} style={{ originX: "80px", originY: "58px" }} initial={{ rotate: -70 }} animate={{ rotate: [-70, 30, 8, 18, 14] }} transition={{ delay: 0.6, duration: 1.8, ease: "easeOut" }} />
-      <circle cx="80" cy="58" r="4" fill="var(--accent)" />
-      <motion.path d="M58 84 H102" {...S} strokeWidth={2} opacity={0.5} {...draw(0.9, 0.5)} />
+      <motion.g initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 220, damping: 18 }}>
+        <rect x="30" y="20" width="100" height="88" rx="20" {...S} />
+        {/* dial window */}
+        <path d="M54 60 A26 26 0 0 1 106 60" {...S} strokeWidth={2} />
+        {[-60, -30, 0, 30, 60].map((a) => (
+          <line key={a} x1="80" y1="38" x2="80" y2="42" {...S} strokeWidth={2} opacity={0.6} transform={`rotate(${a} 80 60)`} />
+        ))}
+        <motion.line
+          x1="80" y1="60" x2="80" y2="40"
+          {...A} strokeWidth={3}
+          style={pivot}
+          initial={{ rotate: -70 }}
+          animate={{ rotate: [-70, 34, 6, 18, 12] }}
+          transition={{ delay: 0.3, duration: 1.6, ease: "easeOut" }}
+        />
+        <circle cx="80" cy="60" r="4" fill="var(--accent)" />
+        {/* foot pads */}
+        <rect x="50" y="76" width="22" height="20" rx="8" {...S} strokeWidth={2} opacity={0.5} />
+        <rect x="88" y="76" width="22" height="20" rx="8" {...S} strokeWidth={2} opacity={0.5} />
+      </motion.g>
+      {/* reading pulse once the needle settles */}
+      <motion.circle cx="80" cy="60" r="4" fill="none" stroke="var(--accent)" strokeWidth={2} initial={{ opacity: 0 }} animate={{ r: [4, 14], opacity: [0.6, 0] }} transition={{ delay: 2, duration: 1.2, repeat: Infinity, repeatDelay: 1.4 }} />
     </svg>
   );
 }

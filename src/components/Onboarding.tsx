@@ -11,6 +11,7 @@ import { useStore } from "@/lib/store";
 import { StepArt } from "./Art";
 import { I } from "./icons";
 import { Logo } from "./Shell";
+import { TargetPicker } from "./TargetPicker";
 import { Btn, Chip, Field, Segmented, Stepper } from "./ui";
 
 const STEPS = ["Kenalan", "Tubuh", "Tujuan", "Latihan", "Makanan"];
@@ -126,11 +127,7 @@ export function Onboarding() {
                   <Option key={g} on={p.goal === g} onClick={() => setGoal(g)} title={l} sub={d} center />
                 ))}
               </div>
-              {p.goal !== "maintain" && (
-                <Row label="Target berat">
-                  <Stepper label="target berat" value={p.targetKg} onChange={(v) => set({ targetKg: v })} step={0.5} min={30} max={300} decimals={1} unit="kg" />
-                </Row>
-              )}
+              {p.goal !== "maintain" && <TargetPicker p={p} goal={p.goal} value={p.targetKg} onChange={(v) => set({ targetKg: v })} />}
               <div className="grid grid-cols-3 gap-2 rounded-2xl bg-surface-2 p-3 text-center">
                 <Mini v={fmt(t.kcal)} l="kkal / hari" />
                 <Mini v={`${t.protein} g`} l="protein" />

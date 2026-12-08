@@ -151,3 +151,34 @@ export function withGoal(p: Profile, g: Goal): Pick<Profile, "goal" | "targetKg"
   const kg = Math.sign(s - p.weightKg) === dir && Math.abs(s - p.weightKg) >= 1 ? s : p.weightKg + 3 * dir;
   return { goal: g, targetKg: Math.round(kg * 2) / 2, ratePct: g === "cut" ? 0.005 : 0.0025, kcalAdjust: 0 };
 }
+
+export type TargetPreset = { id: string; label: string; sub: string; kg: number };
+
+/** Ready-made targets for a goal, only those that point the right way, stay healthy and are at least 1 kg away. */
+export function targetPresets(p: Pick<Profile, "heightCm" | "weightKg">, goal: Goal): TargetPreset[] {
+  if (goal === "maintain") return [];
+  const h2 = (p.heightCm / 100) ** 2;
+  const r = healthyRange(p);
+  const half = (kg: number) => Math.round(kg * 2) / 2;
+  const dir = goal === "cut" ? -1 : 1;
+  const all: TargetPreset[] =
+    goal === "cut"
+      ? [
+          { id: "ideal", label: "Ideal", sub: "BMI 22, tengah rentang sehat", kg: half(22 * h2) },
+          { id: "sehat", label: "Masuk sehat", sub: "batas atas BMI normal", kg: Math.floor(24.9 * h2 * 2) / 2 },
+          { id: "p5", label: "Turun 5%", sub: "langkah awal yang ringan", kg: half(p.weightKg * 0.95) },
+          { id: "p10", label: "Turun 10%", sub: "target 3–6 bulan", kg: half(p.weightKg * 0.9) },
+        ]
+      : [
+          { id: "ideal", label: "Ideal", sub: "BMI 22, tengah rentang sehat", kg: half(22 * h2) },
+          { id: "sehat", label: "Masuk sehat", sub: "batas bawah BMI normal", kg: Math.ceil(18.5 * h2 * 2) / 2 },
+          { id: "k3", label: "+3 kg", sub: "otot bertahap, 3–6 bulan", kg: half(p.weightKg + 3) },
+          { id: "k5", label: "+5 kg", sub: "massa otot, 6–12 bulan", kg: half(p.weightKg + 5) },
+        ];
+  const out: TargetPreset[] = [];
+  for (const t of all) {
+    const ok = (t.kg - p.weightKg) * dir >= 1 && t.kg >= r.min - 0.01;
+    if (ok && !out.some((o) => Math.abs(o.kg - t.kg) < 1)) out.push(t);
+  }
+  return out;
+}
