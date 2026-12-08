@@ -188,14 +188,15 @@ export const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("") || "?";
 
+/** Jevallene mark (same as innssaan.my.id): dark disc, red ring, white J with a red dot. */
 export function Logo({ size = 28 }: { size?: number }) {
   return (
-    <span className="grid place-items-center rounded-[9px] bg-accent text-white" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 24 24" width={size * 0.6} height={size * 0.6} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden>
-        <path d="M14 5v9.5a4.5 4.5 0 0 1-8.4 2.2" />
-        <path d="M18 5v6" opacity=".6" />
-      </svg>
-    </span>
+    <svg viewBox="0 0 64 64" width={size} height={size} fill="none" aria-hidden className="shrink-0">
+      <rect width="64" height="64" rx="32" fill="#0B0B0E" />
+      <circle cx="32" cy="32" r="28" stroke="#E5142A" strokeWidth="2.5" strokeOpacity="0.85" />
+      <path d="M36.5 18V37.5C36.5 42.4706 32.4706 46.5 27.5 46.5C23.8 46.5 20.8 44.3 19.6 41" stroke="#FAFAFA" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="36.5" cy="18" r="2.2" fill="#E5142A" />
+    </svg>
   );
 }
 
@@ -233,9 +234,9 @@ function Splash() {
         </svg>
         <div className="relative grid place-items-center">
           {[0, 0.55].map((d) => (
-            <motion.span key={d} aria-hidden className="absolute size-24 rounded-[26px] border-2 border-accent" initial={{ opacity: 0 }} animate={{ scale: [1, 2], opacity: [0.55, 0] }} transition={{ delay: 0.6 + d, duration: 1.5, repeat: Infinity, repeatDelay: 0.2, ease: "easeOut" }} />
+            <motion.span key={d} aria-hidden className="absolute size-24 rounded-full border-2 border-accent" initial={{ opacity: 0 }} animate={{ scale: [1, 2], opacity: [0.55, 0] }} transition={{ delay: 0.6 + d, duration: 1.5, repeat: Infinity, repeatDelay: 0.2, ease: "easeOut" }} />
           ))}
-          <motion.div className="rounded-[26px] bg-bg p-2" initial={{ scale: 0, rotate: -120 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 240, damping: 15 }}>
+          <motion.div className="rounded-full" initial={{ scale: 0, rotate: -120 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 240, damping: 15 }}>
             <motion.div animate={{ scale: [1, 1.06, 1] }} transition={{ delay: 1.1, duration: 0.9, repeat: Infinity, repeatDelay: 0.3 }}>
               <Logo size={96} />
             </motion.div>
