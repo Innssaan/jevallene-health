@@ -9,9 +9,10 @@ import { Logo } from "./Shell";
 import { Btn, Field, Segmented } from "./ui";
 
 const FEATURES = [
-  ["Program latihan otomatis", "Upper/lower atau full body sesuai jadwal dan alatmu"],
-  ["Target kalori yang menyesuaikan", "Dihitung ulang dari tren berat badanmu yang nyata"],
-  ["Aman untuk alergi", "Makanan yang tidak cocok tidak akan disarankan"],
+  ["Latihan dan makan yang menyesuaikan", "Program otomatis, target kalori dihitung ulang dari tren beratmu"],
+  ["Rutinitas skincare sesuai kulitmu", "Pagi dan malam berbasis bahan, bahan aktif dijadwal bergantian"],
+  ["Gaya dan parfum", "Palet warna dari undertone, lemari, OOTD, dan parfum sesuai acara"],
+  ["Jadwal perawatan rutin", "Diingatkan saat waktunya ganti sikat gigi, potong rambut, maskeran"],
 ];
 
 export function AuthScreen() {
@@ -53,13 +54,13 @@ export function AuthScreen() {
           <span className="display text-[16px]">Jevallene Health</span>
         </div>
         <div className="relative">
-          <HeroArt className="mx-auto w-full max-w-md" />
-          <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="display mt-6 text-[34px] leading-[1.05]">
-            Latihan, makan, dan berat badan.
+          <HeroArt className="mx-auto w-full max-w-md [@media(max-height:820px)]:max-w-[240px]" />
+          <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="display mt-4 text-[34px] leading-[1.05]">
+            Tubuh, kulit, dan gaya.
             <br />
-            <span className="text-accent-ink">Satu rencana yang ikut berubah.</span>
+            <span className="text-accent-ink">Satu rencana glow up.</span>
           </motion.h1>
-          <ul className="mt-6 grid gap-3">
+          <ul className="mt-5 grid gap-2.5">
             {FEATURES.map(([t, d], i) => (
               <motion.li key={t} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + i * 0.1 }} className="flex gap-3">
                 <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent/15 text-accent-ink">
@@ -73,7 +74,7 @@ export function AuthScreen() {
             ))}
           </ul>
         </div>
-        <p className="relative text-[11px] text-muted">Estimasi kesehatan bersifat umum, bukan pengganti saran dokter.</p>
+        <p className="relative text-[11px] text-muted">Estimasi kesehatan dan saran skincare bersifat umum, bukan pengganti saran dokter.</p>
       </section>
 
       {/* form side */}
