@@ -50,7 +50,7 @@ export function AuthScreen() {
         <div className="grid-lines pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative flex items-center gap-2">
           <Logo />
-          <span className="display text-[16px]">Jevallene Gym</span>
+          <span className="display text-[16px]">Jevallene Health</span>
         </div>
         <div className="relative">
           <HeroArt className="mx-auto w-full max-w-md" />
@@ -83,7 +83,7 @@ export function AuthScreen() {
             <HeroArt className="-mb-4 w-64" />
             <div className="flex items-center gap-2">
               <Logo />
-              <span className="display text-[17px]">Jevallene Gym</span>
+              <span className="display text-[17px]">Jevallene Health</span>
             </div>
           </div>
 

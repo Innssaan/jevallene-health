@@ -11,8 +11,8 @@ export const instant = false;
 const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Jevallene Gym",
-  description: "Latihan, lari, makan, dan berat badan dalam satu rencana yang menyesuaikan diri.",
+  title: "Jevallene Health",
+  description: "Latihan, makan, skincare, gaya, dan progres glow up dalam satu rencana yang menyesuaikan diri.",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
   appleWebApp: { capable: true, title: "Jevallene", statusBarStyle: "black-translucent" },
 };

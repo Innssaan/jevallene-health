@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Jevallene Gym",
+    name: "Jevallene Health",
     short_name: "Jevallene",
-    description: "Workout, lari, nutrisi, dan progres berat badan dalam satu aplikasi.",
+    description: "Latihan, makan, skincare, gaya, dan progres glow up dalam satu aplikasi.",
     start_url: "/",
     display: "standalone",
-    background_color: "#08080a",
-    theme_color: "#08080a",
+    background_color: "#0a0f19",
+    theme_color: "#0a0f19",
     lang: "id",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },

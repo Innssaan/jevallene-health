@@ -26,10 +26,10 @@ export default function Settings() {
 
   const exportData = () => {
     const state = Object.fromEntries((["v", "profile", "settings", "weightLog", "foodLog", "water", "workouts", "runs", "body", "plan", "onboarded", "updatedAt"] as const).map((k) => [k, store[k]])) as Partial<State>;
-    const backup = { app: "jevallene-gym", version: 2, exportedAt: new Date().toISOString(), state, photos: JSON.parse(localStorage.getItem(photoKey(user!.id)) ?? "[]") };
+    const backup = { app: "jevallene-gym" /* internal id, kept so older backups stay importable */, version: 2, exportedAt: new Date().toISOString(), state, photos: JSON.parse(localStorage.getItem(photoKey(user!.id)) ?? "[]") };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
-    a.download = `jevallene-gym-${isoDay(new Date())}.json`;
+    a.download = `jevallene-health-${isoDay(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
     toast("Backup diunduh");

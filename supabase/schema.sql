@@ -1,4 +1,4 @@
--- Jevallene Gym: run once in Supabase → SQL Editor.
+-- Jevallene Health: run once in Supabase → SQL Editor.
 -- Each user owns exactly one row; Row Level Security keeps it private to them.
 
 create table if not exists public.user_data (

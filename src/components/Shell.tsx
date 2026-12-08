@@ -103,7 +103,7 @@ function AppChrome({ children }: { children: ReactNode }) {
     <>
       <header className={`sticky top-0 z-40 border-b transition-colors duration-300 ${scrolled ? "border-line bg-bg/40 backdrop-blur-2xl" : "border-transparent"}`}>
         <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-4 sm:px-6">
-          <Link href="/" aria-label="Jevallene Gym, beranda" className="flex items-center gap-2">
+          <Link href="/" aria-label="Jevallene Health, beranda" className="flex items-center gap-2">
             <Logo />
             <span className="display hidden text-[15px] sm:inline">Jevallene</span>
           </Link>
