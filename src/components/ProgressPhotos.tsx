@@ -8,7 +8,7 @@ import { CameraArt } from "./Art";
 import { I } from "./icons";
 import { Card, CardHead, Segmented } from "./ui";
 
-export type Photo = { id: string; date: string; pose: "depan" | "samping"; src: string };
+export type Photo = { id: string; date: string; pose: "depan" | "samping" | "wajah"; src: string };
 
 const MAX = 30;
 const EVENT = "jevallene-photos";
@@ -36,10 +36,10 @@ function save(key: string, list: Photo[]) {
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** Shrink to 480px on the long side as JPEG (~30–50 KB) so dozens fit in localStorage. */
-async function shrink(file: File): Promise<string> {
+/** Shrink to `px` on the long side as JPEG (~30–50 KB at 480) so dozens fit in localStorage. */
+export async function shrink(file: File, px = 480): Promise<string> {
   const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
+  const k = Math.min(1, px / Math.max(bmp.width, bmp.height));
   const c = document.createElement("canvas");
   c.width = Math.round(bmp.width * k);
   c.height = Math.round(bmp.height * k);
@@ -48,11 +48,12 @@ async function shrink(file: File): Promise<string> {
   return c.toDataURL("image/jpeg", 0.72);
 }
 
-export function ProgressPhotos() {
+/** Body progress photos (front/side), or with `face` the skin page's face photos; both share one store. */
+export function ProgressPhotos({ face }: { face?: boolean }) {
   const { toast } = useStore();
   const key = photoKey(useAuth().user?.id ?? "");
   const photos = usePhotos();
-  const [pose, setPose] = useState<Photo["pose"]>("depan");
+  const [pose, setPose] = useState<Photo["pose"]>(face ? "wajah" : "depan");
   const [busy, setBusy] = useState(false);
   const [split, setSplit] = useState(50);
   const list = photos.filter((p) => p.pose === pose).sort((a, b) => a.date.localeCompare(b.date));
@@ -85,7 +86,7 @@ export function ProgressPhotos() {
 
   return (
     <Card>
-      <CardHead title="Foto progres" action={<Segmented id="pose" label="Pose" value={pose} onChange={(v) => { setPose(v); setPick({}); }} options={[{ value: "depan", label: "Depan" }, { value: "samping", label: "Samping" }]} />} />
+      <CardHead title={face ? "Foto wajah" : "Foto progres"} action={face ? undefined : <Segmented id="pose" label="Pose" value={pose} onChange={(v) => { setPose(v); setPick({}); }} options={[{ value: "depan", label: "Depan" }, { value: "samping", label: "Samping" }]} />} />
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
       {before && after && before.id !== after.id ? (
@@ -134,9 +135,9 @@ export function ProgressPhotos() {
 
       <label className={`flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent text-sm font-bold text-white focus-within:ring-2 focus-within:ring-white ${busy ? "opacity-60" : ""}`}>
         <I.plus width={16} height={16} /> {busy ? "Memproses…" : `Tambah foto ${pose}`}
-        <input type="file" accept="image/*" capture="environment" disabled={busy} className="sr-only" onChange={(e) => { add(e.target.files?.[0]); e.target.value = ""; }} />
+        <input type="file" accept="image/*" capture={face ? "user" : "environment"} disabled={busy} className="sr-only" onChange={(e) => { add(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
-      <p className="text-[12px] text-muted">Tiap 2–4 minggu, cahaya &amp; pose sama. Ketuk foto untuk memilih pembanding. Tersimpan di perangkat ini saja.</p>
+      <p className="text-[12px] text-muted">{face ? "Tiap 2–4 minggu, tanpa makeup, cahaya dari depan." : "Tiap 2–4 minggu, cahaya & pose sama."} Ketuk foto untuk memilih pembanding. Tersimpan di perangkat ini saja.</p>
       </div>
       </div>
     </Card>

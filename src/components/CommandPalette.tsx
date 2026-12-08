@@ -32,6 +32,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       { id: "p-workout", group: "Halaman", label: "Latihan", icon: "logo", run: go("/workout") },
       { id: "p-run", group: "Halaman", label: "Lari", icon: "run", run: go("/running") },
       { id: "p-nut", group: "Halaman", label: "Makan", icon: "bowl", run: go("/nutrition") },
+      { id: "p-skin", group: "Halaman", label: "Kulit & skincare", icon: "sparkle", run: go("/skin") },
+      { id: "p-style", group: "Halaman", label: "Gaya: pakaian & parfum", icon: "shirt", run: go("/style") },
       { id: "p-prog", group: "Halaman", label: "Progres & berat badan", icon: "chart", run: go("/progress") },
       { id: "p-set", group: "Halaman", label: "Profil & pengaturan", icon: "user", run: go("/settings") },
       { id: "p-tut", group: "Halaman", label: "Tutorial 3D Bench Press", icon: "rotate", run: go("/workout/tutorial") },

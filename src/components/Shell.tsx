@@ -12,15 +12,21 @@ import { I } from "./icons";
 import { Onboarding } from "./Onboarding";
 import { EASE, IconBtn } from "./ui";
 
-export const NAV: { href: string; label: string; icon: keyof typeof I }[] = [
+export const NAV: { href: string; label: string; icon: keyof typeof I; also?: string[] }[] = [
   { href: "/", label: "Beranda", icon: "home" },
-  { href: "/workout", label: "Latihan", icon: "logo" },
-  { href: "/running", label: "Lari", icon: "run" },
-  { href: "/nutrition", label: "Makan", icon: "bowl" },
+  { href: "/workout", label: "Tubuh", icon: "logo", also: ["/running", "/nutrition"] },
+  { href: "/skin", label: "Kulit", icon: "sparkle" },
+  { href: "/style", label: "Gaya", icon: "shirt" },
   { href: "/progress", label: "Progres", icon: "chart" },
 ];
+/** Second row under "Tubuh": the three body pages share one tab. */
+const BODY = [
+  { href: "/workout", label: "Latihan" },
+  { href: "/running", label: "Lari" },
+  { href: "/nutrition", label: "Makan" },
+];
 
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+const isActive = (path: string, n: { href: string; also?: string[] }) => (n.href === "/" ? path === "/" : [n.href, ...(n.also ?? [])].some((h) => path.startsWith(h)));
 
 export function Shell({ children }: { children: ReactNode }) {
   const auth = useAuth();
@@ -104,7 +110,7 @@ function AppChrome({ children }: { children: ReactNode }) {
 
           <nav aria-label="Navigasi utama" className="ml-4 hidden items-center gap-0.5 md:flex">
             {NAV.map((n) => {
-              const on = isActive(path, n.href);
+              const on = isActive(path, n);
               return (
                 <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${on ? "text-fg" : "text-muted hover:text-fg"}`}>
                   {on && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-lg bg-surface-2" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
@@ -138,6 +144,18 @@ function AppChrome({ children }: { children: ReactNode }) {
       </header>
 
       {/* keyed entrance only: App Router swaps children immediately, so an exit animation would show the new page */}
+      {BODY.some((b) => path.startsWith(b.href)) && (
+        <nav aria-label="Bagian tubuh" className="mx-auto flex w-full max-w-[1120px] gap-1 px-4 pt-3 sm:px-6">
+          {BODY.map((b) => {
+            const on = path.startsWith(b.href);
+            return (
+              <Link key={b.href} href={b.href} aria-current={on ? "page" : undefined} className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${on ? "bg-fg text-bg" : "bg-surface-2 text-muted hover:text-fg"}`}>
+                {b.label}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
       <motion.main key={path} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="mx-auto w-full max-w-[1120px] px-4 pb-24 pt-4 sm:px-6 md:pb-12">
         {children}
       </motion.main>
@@ -145,7 +163,7 @@ function AppChrome({ children }: { children: ReactNode }) {
       <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
         <div className="grid h-16 grid-cols-5">
           {NAV.map((n) => {
-            const on = isActive(path, n.href);
+            const on = isActive(path, n);
             const Icon = I[n.icon];
             return (
               <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors ${on ? "text-fg" : "text-muted"}`}>

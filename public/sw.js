@@ -1,7 +1,7 @@
 // Offline support: pages are network-first (fresh when online, cached copy when not);
 // hashed build assets never change, so they are cache-first.
-const CACHE = "jevallene-v4";
-const SHELL = ["/", "/workout", "/workout/tutorial", "/running", "/running/live", "/nutrition", "/progress", "/settings"];
+const CACHE = "jevallene-v5";
+const SHELL = ["/", "/workout", "/workout/tutorial", "/running", "/running/live", "/nutrition", "/skin", "/style", "/progress", "/settings"];
 
 // Cache every page plus every build asset its HTML references, so pages never visited still open offline.
 self.addEventListener("install", (e) => {

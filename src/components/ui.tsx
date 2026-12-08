@@ -388,3 +388,13 @@ export function Stat({ value, label, sub, decimals = 0, unit }: { value: number;
     </div>
   );
 }
+
+/** Selectable card: a title with a short description, used for single-choice grids. */
+export function Option({ on, onClick, title, sub, center }: { on: boolean; onClick: () => void; title: string; sub?: string; center?: boolean }) {
+  return (
+    <motion.button type="button" whileTap={{ scale: 0.97 }} onClick={onClick} aria-pressed={on} className={`rounded-2xl px-3 py-2.5 transition-colors ${center ? "text-center" : "text-left"} ${on ? "bg-accent/12 ring-2 ring-accent" : "bg-surface ring-1 ring-line hover:ring-fg/30"}`}>
+      <div className="text-[13px] font-semibold">{title}</div>
+      {sub && <div className="text-[11px] text-muted">{sub}</div>}
+    </motion.button>
+  );
+}

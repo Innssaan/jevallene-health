@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 import { DumbbellArt, HeroArt, ScaleArt } from "@/components/Art";
+import { GlowChecklist } from "@/components/GlowChecklist";
 import { I } from "@/components/icons";
 import { Btn, Card, CardHead, CountUp, Empty, LineChart, Meter, Stagger } from "@/components/ui";
 import { WeightSheet } from "@/components/WeightSheet";
@@ -126,6 +127,8 @@ export default function Dashboard() {
             <Empty compact art={<ScaleArt />} title={lastW ? `${fmt(lastW.kg, 1)} kg` : "Belum ada catatan"} text="Timbang kapan saja; grafik muncul setelah 2 catatan." />
           )}
         </Card>
+
+        <GlowChecklist trained={doneToday} rest={today === "rest"} waterOk={waterMl >= waterTarget} />
 
         {/* today's numbers */}
         <Card className="lg:col-span-2">

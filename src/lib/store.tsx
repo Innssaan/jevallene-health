@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from "./auth";
 import type { Profile } from "./calc";
 import type { FoodLog, Meal } from "./data";
+import { GLOW0, type Glow, type Item, type Perfume, type Product } from "./glow";
 import { isoDay, useToday } from "./dates";
 import type { ActiveWorkout, DayType, Place, WorkoutLog } from "./program";
 import { TABLE, supabase } from "./supabase";
@@ -31,6 +32,12 @@ export interface State {
   body: BodyLog[];
   plan: DayType[]; // Mon..Sun
   active: ActiveWorkout | null;
+  glow: Glow;
+  glowLog: Record<string, string[]>; // ISO day -> checked keys: "am" | "pm" | "ootd" | "parfum"
+  products: Product[];
+  perfumes: Perfume[];
+  wardrobe: Item[]; // photos live under wardrobeKey, by item id
+  ootd: Record<string, string[]>; // weekday "0".."6" (Mon..Sun) -> item ids
   onboarded: boolean;
   updatedAt: number;
 }
@@ -48,12 +55,19 @@ export const EMPTY: State = {
   body: [],
   plan: ["rest", "rest", "rest", "rest", "rest", "rest", "rest"],
   active: null,
+  glow: GLOW0,
+  glowLog: {},
+  products: [],
+  perfumes: [],
+  wardrobe: [],
+  ootd: {},
   onboarded: false,
   updatedAt: 0,
 };
 
 const cacheKey = (uid: string) => `jevallene-gym:u:${uid}`;
 export const photoKey = (uid: string) => `jevallene-gym:photos:${uid}`;
+export const wardrobeKey = (uid: string) => `jevallene-gym:wardrobe:${uid}`;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Fill a saved (possibly partial or older) state into the current shape. */
@@ -64,6 +78,12 @@ export function migrate(saved: Partial<State>): State {
     v: 2,
     profile: { ...EMPTY.profile, ...saved.profile },
     settings: { ...EMPTY.settings, ...saved.settings },
+    glow: { ...GLOW0, ...saved.glow },
+    glowLog: saved.glowLog && typeof saved.glowLog === "object" ? saved.glowLog : {},
+    ootd: saved.ootd && typeof saved.ootd === "object" ? saved.ootd : {},
+    products: Array.isArray(saved.products) ? saved.products : [],
+    perfumes: Array.isArray(saved.perfumes) ? saved.perfumes : [],
+    wardrobe: Array.isArray(saved.wardrobe) ? saved.wardrobe : [],
     weightLog: (saved.weightLog ?? []).filter((w) => w && typeof w.kg === "number" && ISO.test(w.date ?? "")),
     foodLog: (saved.foodLog ?? []).filter((f) => f && ISO.test(f.date ?? "")),
     plan: Array.isArray(saved.plan) && saved.plan.length === 7 ? saved.plan : EMPTY.plan,
@@ -77,7 +97,7 @@ export function checkBackup(raw: unknown): { state: Partial<State>; photos: unkn
   const state = (r.app === "jevallene-gym" ? r.state : raw) as Partial<State> | undefined;
   const p = state?.profile as Partial<Profile> | undefined;
   if (!state || !p || typeof p.weightKg !== "number" || typeof p.heightCm !== "number" || p.weightKg < 30 || p.weightKg > 300) return "Profil tidak ditemukan atau tidak valid";
-  for (const k of ["weightLog", "foodLog", "workouts", "runs", "body"] as const)
+  for (const k of ["weightLog", "foodLog", "workouts", "runs", "body", "products", "perfumes", "wardrobe"] as const)
     if (state[k] !== undefined && !Array.isArray(state[k])) return `Bagian "${k}" rusak`;
   if (state.weightLog?.some((w) => typeof w?.kg !== "number")) return "Riwayat berat rusak";
   const photos = Array.isArray(r.photos) ? r.photos.filter((x) => typeof x?.src === "string" && x.src.startsWith("data:image/") && typeof x?.date === "string") : [];
@@ -99,6 +119,9 @@ interface Ctx extends State {
   logFood: (foodId: string, meal: Meal) => void;
   removeFood: (uid: string) => void;
   logWeight: (kg: number) => void;
+  /** today's glow-up checks */
+  glowToday: string[];
+  toggleGlow: (key: string) => void;
   toast: (text: string, tone?: Toast["tone"]) => void;
   toasts: Toast[];
   importBackup: (raw: unknown) => string | null;
@@ -205,6 +228,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       foodLog: s.foodLog.filter((x) => x.date === day),
       foodHistory: s.foodLog,
       waterMl: s.water[day] ?? 0,
+      glowToday: s.glowLog[day] ?? [],
+      toggleGlow: (key) =>
+        update((p) => {
+          const d = isoDay(new Date());
+          const cur = p.glowLog[d] ?? [];
+          return { glowLog: { ...p.glowLog, [d]: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key] } };
+        }),
       update,
       toast,
       toasts,
@@ -230,7 +260,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return null;
       },
       resetData: () => {
-        if (user) localStorage.removeItem(photoKey(user.id));
+        if (user) [photoKey, wardrobeKey].forEach((k) => localStorage.removeItem(k(user.id)));
         setS((p) => ({ ...EMPTY, profile: { ...EMPTY.profile, name: p.profile.name }, updatedAt: Date.now() }));
       },
     }),

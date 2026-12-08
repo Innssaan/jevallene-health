@@ -172,10 +172,29 @@ export function StepArt({ step }: { step: number }) {
       ))}
     </g>,
   ];
-  if (step >= glyphs.length) return <BowlArt />;
+  if (step === 4) return <BowlArt />;
+  if (step >= glyphs.length) return <GlowArt />;
   return (
     <svg viewBox="0 0 160 120" className="size-full text-muted" aria-hidden>
       {glyphs[step]}
+    </svg>
+  );
+}
+
+/** Mirror with sparkles: glow-up steps and empty states. */
+export function GlowArt({ className = "size-full" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 160 120" className={`${className} text-muted`} aria-hidden>
+      <motion.ellipse cx="72" cy="52" rx="30" ry="38" {...S} {...draw(0)} />
+      <motion.path d="M72 90 V108 M54 108 H90" {...S} {...draw(0.4, 0.5)} />
+      <motion.path d="M58 38 q6 -10 16 -12" {...S} strokeWidth={2} opacity={0.5} {...draw(0.6, 0.4)} />
+      {[
+        [118, 30, 10],
+        [132, 62, 6],
+        [108, 84, 5],
+      ].map(([x, y, r], i) => (
+        <motion.path key={i} d={`M${x} ${y - r} L${x + r * 0.3} ${y - r * 0.3} L${x + r} ${y} L${x + r * 0.3} ${y + r * 0.3} L${x} ${y + r} L${x - r * 0.3} ${y + r * 0.3} L${x - r} ${y} L${x - r * 0.3} ${y - r * 0.3} Z`} fill="var(--accent)" initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1.2, 1], opacity: 1 }} transition={{ delay: 0.8 + i * 0.15, duration: 0.5 }} style={{ transformBox: "fill-box", transformOrigin: "center" }} />
+      ))}
     </svg>
   );
 }

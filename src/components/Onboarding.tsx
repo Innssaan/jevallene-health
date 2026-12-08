@@ -7,14 +7,16 @@ import { bmi, bmiLabel, fmt, healthyRange, nutritionTarget, weeklyChangeKg, with
 import { ALLERGENS, DISLIKES, WEEKDAYS } from "@/lib/data";
 import { isoDay } from "@/lib/dates";
 import { DAY_SHORT, defaultPlan, type Place } from "@/lib/program";
+import { GLOW0, type Glow } from "@/lib/glow";
 import { useStore } from "@/lib/store";
 import { StepArt } from "./Art";
 import { I } from "./icons";
 import { Logo } from "./Shell";
 import { TargetPicker } from "./TargetPicker";
-import { Btn, Chip, Field, Segmented, Stepper } from "./ui";
+import { GlowFields } from "./GlowSetup";
+import { Btn, Chip, Field, Option, Segmented, Stepper } from "./ui";
 
-const STEPS = ["Kenalan", "Tubuh", "Tujuan", "Latihan", "Makanan"];
+const STEPS = ["Kenalan", "Tubuh", "Tujuan", "Latihan", "Makanan", "Glow up"];
 export const ACT = [
   { v: 1.2, l: "Jarang bergerak", d: "kerja duduk, jarang jalan" },
   { v: 1.375, l: "Ringan", d: "jalan kaki, olahraga 1–3×/minggu" },
@@ -36,6 +38,7 @@ export function Onboarding() {
   const [days, setDays] = useState(3);
   const [place, setPlace] = useState<Place>("gym");
   const set = (x: Partial<Profile>) => setP((v) => ({ ...v, ...x }));
+  const [glow, setGlow] = useState<Glow>({ ...GLOW0, setup: true });
 
   const b = bmi(p);
   const range = healthyRange(p);
@@ -44,7 +47,7 @@ export function Onboarding() {
   const nameOk = p.name.trim().length >= 2;
   const ageOk = p.age >= 13 && p.age <= 90;
   const bodyOk = p.heightCm >= 120 && p.heightCm <= 230 && p.weightKg >= 30 && p.weightKg <= 300;
-  const canNext = [nameOk && ageOk, bodyOk, true, true, true][step];
+  const canNext = [nameOk && ageOk, bodyOk, true, true, true, true][step];
 
   const go = (d: number) => {
     setDir(d);
@@ -55,6 +58,7 @@ export function Onboarding() {
       profile: { ...p, name: p.name.trim() },
       settings: { theme: "dark", offline: true, place, days },
       plan,
+      glow,
       weightLog: [{ date: isoDay(new Date()), kg: p.weightKg }],
       onboarded: true,
     }));
@@ -190,6 +194,11 @@ export function Onboarding() {
               <p className="text-[12px] text-muted">Kosongkan bila tidak ada.</p>
             </Section>
           )}
+          {step === 5 && (
+            <Section title="Glow up" sub="Untuk rutinitas skincare, palet warna baju, dan parfum.">
+              <GlowFields g={glow} onChange={(x) => setGlow((v) => ({ ...v, ...x }))} />
+            </Section>
+          )}
         </motion.div>
       </AnimatePresence>
 
@@ -234,14 +243,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <span className="text-[13px] font-medium">{label}</span>
       {children}
     </div>
-  );
-}
-function Option({ on, onClick, title, sub, center }: { on: boolean; onClick: () => void; title: string; sub: string; center?: boolean }) {
-  return (
-    <motion.button whileTap={{ scale: 0.97 }} onClick={onClick} aria-pressed={on} className={`rounded-2xl px-3 py-2.5 transition-colors ${center ? "text-center" : "text-left"} ${on ? "bg-accent/12 ring-2 ring-accent" : "bg-surface ring-1 ring-line hover:ring-fg/30"}`}>
-      <div className="text-[13px] font-semibold">{title}</div>
-      <div className="text-[11px] text-muted">{sub}</div>
-    </motion.button>
   );
 }
 function Mini({ v, l }: { v: string; l: string }) {

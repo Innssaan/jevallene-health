@@ -240,4 +240,27 @@ export const I = {
       <path d="M3 7l9 6 9-6" />
     </svg>
   ),
+  sparkle: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+      <path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z" />
+    </svg>
+  ),
+  shirt: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M8 3l4 2 4-2 5 4-3 3-2-1v12H8V9l-2 1-3-3z" />
+    </svg>
+  ),
+  bottle: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <rect x="6" y="9" width="12" height="12" rx="3" />
+      <path d="M10 9V6h4v3M9 3h6v3H9z" />
+    </svg>
+  ),
+  camera: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </svg>
+  ),
 };
